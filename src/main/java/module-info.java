@@ -1,4 +1,5 @@
 module cz.cvut.fel.rummydev.rummy_semproj {
+    requires transitive javafx.graphics;
     requires javafx.controls;
     requires javafx.fxml;
 
@@ -6,7 +7,9 @@ module cz.cvut.fel.rummydev.rummy_semproj {
     requires org.kordamp.bootstrapfx.core;
     requires com.almasb.fxgl.all;
     requires com.fasterxml.jackson.databind;
-
-    opens cz.cvut.fel.rummydev.rummy_semproj to javafx.fxml;
-    exports cz.cvut.fel.rummydev.rummy_semproj;
+    requires static org.jetbrains.annotations;
+    
+    exports cz.cvut.fel.rummydev.rummy.core;
+    exports cz.cvut.fel.rummydev.rummy.gui;
+    opens cz.cvut.fel.rummydev.rummy.gui to javafx.fxml;
 }

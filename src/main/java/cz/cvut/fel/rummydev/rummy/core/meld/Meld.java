@@ -1,0 +1,112 @@
+package cz.cvut.fel.rummydev.rummy.core.meld;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import cz.cvut.fel.rummydev.rummy.core.Card;
+import cz.cvut.fel.rummydev.rummy.core.Card.Rank;
+import cz.cvut.fel.rummydev.rummy.core.Card.Suit;
+
+public abstract class Meld {
+    protected final List<Card> cards;
+
+    protected Meld(List<Card> cards) {
+        this.cards = new ArrayList<>(cards);
+    }
+
+    public enum MeldType {
+        RUN,
+        SET
+    }
+
+    public abstract MeldType getMeldType();
+
+    protected abstract boolean validate();
+
+    public static Meld createMeld(List<Card> cards) throws IllegalArgumentException {
+        if (cards.size() < 3) {
+            throw new IllegalArgumentException("Cannot create a meld from less than 3 cards");
+        }
+
+        List<Integer> jokerIndices = new ArrayList<>();
+        for (int i = 0; i < cards.size(); i++) {
+            if (cards.get(i).isDefaultJoker()) {
+                jokerIndices.add(i);
+            }
+        }
+
+        if (jokerIndices.isEmpty()) {
+            return tryCreateMeld(cards);
+        }
+
+        return createMeldWithJokers(cards, jokerIndices, 0);
+    }
+
+    private static Meld createMeldWithJokers(List<Card> cards, List<Integer> jokerIndices, int jokerIdx) throws IllegalArgumentException {
+        if (jokerIdx >= jokerIndices.size()) {
+            return tryCreateMeld(cards);
+        }
+        int cardIdx = jokerIndices.get(jokerIdx);
+
+        Rank[] rankOrder = { Rank.ACE, Rank.KING, Rank.QUEEN, Rank.JACK, Rank.TEN,
+                Rank.NINE, Rank.EIGHT, Rank.SEVEN, Rank.SIX, Rank.FIVE,
+                Rank.FOUR, Rank.THREE, Rank.TWO };
+        Suit[] suits = Suit.values();
+
+        for (Rank rank : rankOrder) {
+            for (Suit suit : suits) {
+                cards.set(cardIdx, Card.createAssignedJoker(suit, rank));
+                try {
+                    return createMeldWithJokers(cards, jokerIndices, jokerIdx + 1);
+                } catch (IllegalArgumentException e) {
+                    continue;
+                }   
+            }
+        }
+
+        cards.set(cardIdx, Card.createJoker()); // restore original joker
+        throw new IllegalArgumentException("Cannot create meld with jokers.");
+    }
+
+    private static Meld tryCreateMeld(List<Card> cards) throws IllegalArgumentException {
+        Set set = new Set(cards);
+        if (set.validate()) {
+            return set;
+        }
+
+        Run run = new Run(cards);
+        if (run.validate()) {
+            return run;
+        }
+
+        throw new IllegalArgumentException("Cards do not form a valid meld");
+    }
+
+    public void addCard(Card card) throws IllegalArgumentException {
+        cards.add(card);
+        if (!validate()) {
+            cards.remove(cards.size() - 1);
+            throw new IllegalArgumentException("Adding card would form an invalid meld");
+        }
+    }
+
+    public List<Card> getCards() {
+        return Collections.unmodifiableList(cards);
+    }
+
+    protected void sortCards() {
+        cards.sort((a, b) -> {
+            int suitComparison = a.suit().compareTo(b.suit());
+            if (suitComparison != 0) {
+                return suitComparison;
+            }
+            return Integer.compare(a.getValue(), b.getValue());
+        });
+    }
+
+    @Override
+    public String toString() {
+        return getMeldType() + cards.toString();
+    }
+}
