@@ -10,6 +10,8 @@ module cz.cvut.fel.rummydev.rummy_semproj {
     requires static org.jetbrains.annotations;
     
     exports cz.cvut.fel.rummydev.rummy.core;
+    exports cz.cvut.fel.rummydev.rummy.core.meld;
     exports cz.cvut.fel.rummydev.rummy.gui;
+    exports cz.cvut.fel.rummydev.rummy.net;
     opens cz.cvut.fel.rummydev.rummy.gui to javafx.fxml;
 }

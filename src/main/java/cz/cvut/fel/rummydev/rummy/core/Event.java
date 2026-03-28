@@ -1,9 +1,29 @@
 package cz.cvut.fel.rummydev.rummy.core;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import org.jetbrains.annotations.Nullable;
 
 /// Game Events.
 /// When sending events to clients, fields like cards and seed may be hidden.
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "eventType")
+@JsonSubTypes({
+    @JsonSubTypes.Type(value = Event.AnnounceRoom.class, name = "AnnounceRoom"),
+    @JsonSubTypes.Type(value = Event.JoinRoom.class, name = "JoinRoom"),
+    @JsonSubTypes.Type(value = Event.RemovePlayer.class, name = "RemovePlayer"),
+    @JsonSubTypes.Type(value = Event.EditSettings.class, name = "EditSettings"),
+    @JsonSubTypes.Type(value = Event.AnnounceReady.class, name = "AnnounceReady"),
+    @JsonSubTypes.Type(value = Event.Start.class, name = "Start"),
+    @JsonSubTypes.Type(value = Event.StartRound.class, name = "StartRound"),
+    @JsonSubTypes.Type(value = Event.Draw.class, name = "Draw"),
+    @JsonSubTypes.Type(value = Event.DrawFromDiscard.class, name = "DrawFromDiscard"),
+    @JsonSubTypes.Type(value = Event.Discard.class, name = "Discard"),
+    @JsonSubTypes.Type(value = Event.Meld.class, name = "Meld"),
+    @JsonSubTypes.Type(value = Event.AddToMeld.class, name = "AddToMeld"),
+    @JsonSubTypes.Type(value = Event.EndRound.class, name = "EndRound"),
+    @JsonSubTypes.Type(value = Event.End.class, name = "End"),
+    @JsonSubTypes.Type(value = Event.InvalidEventRejected.class, name = "InvalidEventRejected")
+})
 public sealed interface Event {
     /// Room announced to LAN, sent by server. Contains current players and settings.
     record AnnounceRoom(User[] players, int maxPlayers, @Nullable RoomSettings settings) implements Event {}

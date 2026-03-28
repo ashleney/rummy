@@ -4,6 +4,7 @@ package cz.cvut.fel.rummydev.rummy.core;
 import cz.cvut.fel.rummydev.rummy.core.player.Player;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,9 @@ import org.jetbrains.annotations.Nullable;
 
 /// Server-side game controller. Manages pre-game lobby and in-game state.
 public class Game {
+    public record NetworkUpdate(Map<Integer, List<Event>> eventsByUser, boolean shouldRebroadcastRoom) {
+    }
+
     private List<User> roomPlayers;
     private final int maxPlayers;
     private RoomSettings roomSettings;
@@ -31,6 +35,65 @@ public class Game {
         this.log = new ArrayList<>();
         this.roomOwnerId = null;
         this.readyPlayers = new java.util.HashSet<>();
+    }
+
+    public synchronized NetworkUpdate processNetworkEvent(int senderUserId, Event event) {
+        Map<Integer, List<Event>> events;
+        boolean shouldRebroadcastRoom = false;
+
+        if (event instanceof Event.JoinRoom joinEvent) {
+            if (joinEvent.user().userId() != senderUserId) {
+                events = invalidFor(senderUserId, "Join userId does not match sender");
+            } else {
+                events = playerJoinRoom(joinEvent.user());
+                shouldRebroadcastRoom = hasRoomAnnouncement(events);
+            }
+        } else if (event instanceof Event.RemovePlayer removePlayerEvent) {
+            events = playerRemovePlayer(removePlayerEvent.userId(), senderUserId);
+            shouldRebroadcastRoom = hasRoomAnnouncement(events);
+        } else if (event instanceof Event.EditSettings editSettingsEvent) {
+            events = editSettings(senderUserId, editSettingsEvent.settings());
+            shouldRebroadcastRoom = hasRoomAnnouncement(events);
+        } else if (event instanceof Event.AnnounceReady readyEvent) {
+            if (readyEvent.userId() != senderUserId) {
+                events = invalidFor(senderUserId, "Ready userId does not match sender");
+            } else {
+                events = announceReady(senderUserId);
+                shouldRebroadcastRoom = hasRoomAnnouncement(events);
+            }
+        } else {
+            events = processClientEvent(senderUserId, event);
+        }
+
+        return new NetworkUpdate(events, shouldRebroadcastRoom);
+    }
+
+    public synchronized NetworkUpdate processClientDisconnected(int userId) {
+        boolean knownPlayer = roomPlayers.stream().anyMatch(player -> player.userId() == userId);
+        if (!knownPlayer) {
+            return new NetworkUpdate(Collections.emptyMap(), false);
+        }
+
+        Map<Integer, List<Event>> events = playerRemovePlayer(userId, userId);
+        return new NetworkUpdate(events, hasRoomAnnouncement(events));
+    }
+
+    private static Map<Integer, List<Event>> invalidFor(int userId, String reason) {
+        Map<Integer, List<Event>> events = new HashMap<>();
+        events.put(userId, new ArrayList<>());
+        events.get(userId).add(new Event.InvalidEventRejected(reason));
+        return events;
+    }
+
+    private static boolean hasRoomAnnouncement(Map<Integer, List<Event>> eventsByUser) {
+        for (List<Event> events : eventsByUser.values()) {
+            for (Event event : events) {
+                if (event instanceof Event.AnnounceRoom) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// Get the current room state for LAN broadcasting
