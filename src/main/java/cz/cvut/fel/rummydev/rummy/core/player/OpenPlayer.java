@@ -49,6 +49,17 @@ public class OpenPlayer extends Player {
     }
 
     @Override
+    public boolean hasCards(Card[] cardsToUse) {
+        java.util.ArrayList<Card> available = new java.util.ArrayList<>(hand.cards());
+        for (Card card : cardsToUse) {
+            if (!available.remove(card)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
     public boolean hasOpenedHand() {
         return hasOpenedHand;
     }

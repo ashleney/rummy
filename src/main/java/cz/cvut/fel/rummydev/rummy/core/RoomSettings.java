@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * @param requiredPureSequences  minimum number of pure (joker-free) sequences required
  * @param mustDiscardToWin       whether a player must discard as the final action to win
  */
-public record RoomSettings(int deckCount, int jokerCount, int cardsPerPlayer, @Nullable Integer seed,
+public record RoomSettings(int roundCount, int deckCount, int jokerCount, int cardsPerPlayer, @Nullable Integer seed,
         boolean canDrawFromDiscardPile, boolean mustUseDrawnDiscard, boolean canReuseJoker, int minInitialMeldPoints,
         boolean requirePureSequence, int requiredSequences, int requiredPureSequences, boolean mustDiscardToWin) {
     // Scala Quaranta is the base version because that's the one the author is the most familiar with.
@@ -26,24 +26,28 @@ public record RoomSettings(int deckCount, int jokerCount, int cardsPerPlayer, @N
         SCALA_40, ITALIAN_RAMINO, RUMINO, GIN_RUMMY, INDIAN_RUMMY, KALOOKI, CHINCHON, CONQUIAN
     }
 
-    public static RoomSettings forVariant(RummyVariant variant, int seed) {
+    public static RoomSettings forVariant(RummyVariant variant, int roundCount, int seed) {
         return switch (variant) {
         // https://www.rummyrulebook.com/pages/scala-quaranta/
-        case SCALA_40 -> new RoomSettings(2, 4, 13, seed, true, false, true, 40, false, 0, 0, true);
+        case SCALA_40 -> new RoomSettings(roundCount, 2, 4, 13, seed, true, false, true, 40, false, 0, 0, true);
         // https://it.wikipedia.org/wiki/Ramino
-        case ITALIAN_RAMINO -> new RoomSettings(2, 4, 7, seed, true, false, true, 0, false, 0, 0, false);
+        case ITALIAN_RAMINO -> new RoomSettings(roundCount, 2, 4, 7, seed, true, false, true, 0, false, 0, 0, false);
         // https://en.wikipedia.org/wiki/Rumino
-        case RUMINO -> new RoomSettings(2, 4, 7, seed, true, false, true, 0, false, 0, 0, false);
+        case RUMINO -> new RoomSettings(roundCount, 2, 4, 7, seed, true, false, true, 0, false, 0, 0, false);
         // https://en.wikipedia.org/wiki/Gin_rummy
-        case GIN_RUMMY -> new RoomSettings(1, 0, 10, seed, true, false, false, 0, false, 0, 0, true);
+        case GIN_RUMMY -> new RoomSettings(roundCount, 1, 0, 10, seed, true, false, false, 0, false, 0, 0, true);
         // https://en.wikipedia.org/wiki/Indian_rummy
-        case INDIAN_RUMMY -> new RoomSettings(2, 4, 13, seed, true, false, true, 0, true, 2, 1, true);
+        case INDIAN_RUMMY -> new RoomSettings(roundCount, 2, 4, 13, seed, true, false, true, 0, true, 2, 1, true);
         // https://en.wikipedia.org/wiki/Kalooki
-        case KALOOKI -> new RoomSettings(3, 6, 13, seed, true, false, true, 0, false, 0, 0, false);
+        case KALOOKI -> new RoomSettings(roundCount, 3, 6, 13, seed, true, false, true, 0, false, 0, 0, false);
         // https://en.wikipedia.org/wiki/Chinch%C3%B3n_(card_game)
-        case CHINCHON -> new RoomSettings(1, 0, 7, seed, true, false, false, 0, false, 0, 0, true);
+        case CHINCHON -> new RoomSettings(roundCount, 1, 0, 7, seed, true, false, false, 0, false, 0, 0, true);
         // https://en.wikipedia.org/wiki/Conquian
-        case CONQUIAN -> new RoomSettings(1, 0, 10, seed, false, false, false, 0, false, 0, 0, false);
+        case CONQUIAN -> new RoomSettings(roundCount, 1, 0, 10, seed, false, false, false, 0, false, 0, 0, false);
         };
+    }
+
+    public RoomSettings hideSeed() {
+        return new RoomSettings(roundCount, deckCount, jokerCount, cardsPerPlayer, null, canDrawFromDiscardPile, mustUseDrawnDiscard, canReuseJoker, minInitialMeldPoints, requirePureSequence, requiredSequences, requiredPureSequences, mustDiscardToWin);
     }
 }

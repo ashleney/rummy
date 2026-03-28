@@ -95,6 +95,14 @@ public abstract class Meld {
         return Collections.unmodifiableList(cards);
     }
 
+    public int points() {
+        int sum = 0;
+        for (Card card : cards) {
+            sum += card.getValue();
+        }
+        return sum;
+    }
+
     protected void sortCards() {
         cards.sort((a, b) -> {
             int suitComparison = a.suit().compareTo(b.suit());

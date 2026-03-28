@@ -49,6 +49,11 @@ public class ClosedPlayer extends Player {
 	}
 
 	@Override
+	public boolean hasCards(Card[] cardsToUse) {
+		return true;
+	}
+
+	@Override
 	public boolean hasOpenedHand() {
 		return hasOpenedHand;
 	}

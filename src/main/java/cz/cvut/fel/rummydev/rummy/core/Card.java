@@ -78,7 +78,7 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
     }
 
     public int getValue() {
-        return rank.value;
+        return rank != null ? rank.value : 0;
     }
 
     public static int cardToInt(Card card) {
