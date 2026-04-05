@@ -1,0 +1,86 @@
+package cz.cvut.fel.rummydev.rummy.gui;
+
+import cz.cvut.fel.rummydev.rummy.net.LanDiscoveredRoom;
+import javafx.collections.ObservableList;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+import java.util.function.Consumer;
+
+public class HomeView extends VBox {
+    private final TextField usernameField;
+    private final Button createRoomButton;
+    private final ListView<LanDiscoveredRoom> discoveredListView;
+
+    private Consumer<LanDiscoveredRoom> onJoinRoom;
+
+    public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
+        super(10);
+
+        Label usernameLabel = new Label("Username");
+        usernameField = new TextField(initialUsername);
+
+        createRoomButton = new Button("Create New Room");
+        createRoomButton.setOnAction(event -> onCreateRoom.run());
+
+        Label discoveredLabel = new Label("Discovered servers");
+        discoveredListView = new ListView<>(discoveredServers);
+        discoveredListView.setCellFactory(list -> new ServerCell());
+        VBox.setVgrow(discoveredListView, Priority.ALWAYS);
+
+        getChildren().addAll(usernameLabel, usernameField, createRoomButton, discoveredLabel, discoveredListView);
+        setStyle("-fx-padding: 16;");
+    }
+
+    public String username() {
+        return usernameField.getText();
+    }
+
+    public void setUsername(String username) {
+        usernameField.setText(username);
+    }
+
+    public void setCreateRoomEnabled(boolean enabled) {
+        createRoomButton.setDisable(!enabled);
+    }
+
+    public void setOnJoinRoom(Consumer<LanDiscoveredRoom> onJoinRoom) {
+        this.onJoinRoom = onJoinRoom;
+    }
+
+    private final class ServerCell extends ListCell<LanDiscoveredRoom> {
+        private final Label roomLabel = new Label();
+        private final Button joinButton = new Button("Join");
+        private final HBox container = new HBox(10, roomLabel, joinButton);
+
+        private ServerCell() {
+            HBox.setHgrow(roomLabel, Priority.ALWAYS);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            joinButton.setOnAction(event -> {
+                LanDiscoveredRoom room = getItem();
+                if (room != null && onJoinRoom != null) {
+                    onJoinRoom.accept(room);
+                }
+            });
+        }
+
+        @Override
+        protected void updateItem(LanDiscoveredRoom item, boolean empty) {
+            super.updateItem(item, empty);
+            if (empty || item == null) {
+                setGraphic(null);
+                return;
+            }
+
+            roomLabel.setText(item.hostIp() + ":" + item.port() + " (" + item.playerCount() + "/" + item.maxPlayers() + ")");
+            setGraphic(container);
+        }
+    }
+}

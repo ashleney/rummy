@@ -17,7 +17,7 @@ public class State {
     Player[] players;
     RoomSettings settings;
     @Nullable
-    Integer selfUserId;
+    String selfUsername;
     @Nullable
     Integer selfPlayerId;
 
@@ -29,8 +29,8 @@ public class State {
     boolean roundStarted;
     Meld[] melds;
 
-    public State(@Nullable Integer selfUserId) {
-        this.selfUserId = selfUserId;
+    public State(@Nullable String selfUsername) {
+        this.selfUsername = selfUsername;
         this.currentPlayerHasDrawnThisTurn = false;
         this.roundStarted = false;
     }
@@ -131,7 +131,7 @@ public class State {
             currentPlayerHasDrawnThisTurn = false;
             roundStarted = false;
             for (int playerId = 0; playerId < event.users().length; playerId++) {
-                if (selfUserId == null || selfUserId.equals(event.users()[playerId].userId())) {
+                if (selfUsername == null || selfUsername.equals(event.users()[playerId].username())) {
                     players[playerId] = new OpenPlayer(playerId, event.users()[playerId]);
                     selfPlayerId = playerId;
                 } else {

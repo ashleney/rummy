@@ -26,15 +26,15 @@ import org.jetbrains.annotations.Nullable;
 })
 public sealed interface Event {
     /// Room announced to LAN, sent by server. Contains current players and settings.
-    record AnnounceRoom(User[] players, int maxPlayers, @Nullable RoomSettings settings) implements Event {}
+    record AnnounceRoom(User[] players, int maxPlayers, @Nullable Integer serverPort, @Nullable RoomSettings settings) implements Event {}
     /// Player requested to join a room, sent by client.
     record JoinRoom(User user) implements Event {}
     /// Remove a player from the room, sent by client. Only the player themselves or room owner can send this.
-    record RemovePlayer(int userId) implements Event {}
+    record RemovePlayer(String username) implements Event {}
     /// Room owner requested to edit room settings, sent by client. Only the room owner can send this.
     record EditSettings(RoomSettings settings) implements Event {}
     /// Player announced they are ready to start, sent by client.
-    record AnnounceReady(int userId) implements Event {}
+    record AnnounceReady(String username) implements Event {}
 
     /// Game started, sent by server.
     /// settings.seed will be null for all clients

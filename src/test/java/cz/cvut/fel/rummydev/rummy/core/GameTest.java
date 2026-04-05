@@ -13,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class GameTest {
 
+    private static User user(String username, String ip) {
+        return new User(username, ip);
+    }
+
     @Test
     void gameManagesRoomAndPlayers() {
         Game game = new Game(2);
@@ -22,28 +26,28 @@ class GameTest {
         assertFalse(game.isFull());
 
         // Player joins
-        User player1 = new User(100, "PlayerA");
-        Map<Integer, List<Event>> joinEvents1 = game.playerJoinRoom(player1);
-        assertTrue(joinEvents1.containsKey(100));
-        assertTrue(joinEvents1.get(100).stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
+        User player1 = user("PlayerA", "192.168.0.10");
+        Map<String, List<Event>> joinEvents1 = game.playerJoinRoom(player1);
+        assertTrue(joinEvents1.containsKey("PlayerA"));
+        assertTrue(joinEvents1.get("PlayerA").stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
         assertEquals(1, game.getRoomPlayers().size());
 
         // Second player joins
-        User player2 = new User(200, "PlayerB");
-        Map<Integer, List<Event>> joinEvents2 = game.playerJoinRoom(player2);
-        assertTrue(joinEvents2.get(100).stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
-        assertTrue(joinEvents2.get(200).stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
+        User player2 = user("PlayerB", "192.168.0.20");
+        Map<String, List<Event>> joinEvents2 = game.playerJoinRoom(player2);
+        assertTrue(joinEvents2.get("PlayerA").stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
+        assertTrue(joinEvents2.get("PlayerB").stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
         assertTrue(game.isFull());
 
         // Third player cannot join (room is full)
-        User player3 = new User(300, "PlayerC");
-        Map<Integer, List<Event>> joinEvents3 = game.playerJoinRoom(player3);
-        assertTrue(joinEvents3.get(300).stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
+        User player3 = user("PlayerC", "192.168.0.30");
+        Map<String, List<Event>> joinEvents3 = game.playerJoinRoom(player3);
+        assertTrue(joinEvents3.get("PlayerC").stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
         assertEquals(2, game.getRoomPlayers().size());
 
         // Player leaves
-        Map<Integer, List<Event>> leaveEvents = game.playerRemovePlayer(200, 200);
-        assertTrue(leaveEvents.get(100).stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
+        Map<String, List<Event>> leaveEvents = game.playerRemovePlayer("PlayerB", "PlayerB");
+        assertTrue(leaveEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.AnnounceRoom));
         assertEquals(1, game.getRoomPlayers().size());
         assertFalse(game.isFull());
     }
@@ -53,8 +57,8 @@ class GameTest {
         Game game = new Game(2);
 
         // Add players
-        User player1 = new User(100, "PlayerA");
-        User player2 = new User(200, "PlayerB");
+        User player1 = user("PlayerA", "192.168.0.10");
+        User player2 = user("PlayerB", "192.168.0.20");
         game.playerJoinRoom(player1);
         game.playerJoinRoom(player2);
 
@@ -62,11 +66,11 @@ class GameTest {
         RoomSettings settings = RoomSettings.forVariant(RoomSettings.RummyVariant.ITALIAN_RAMINO, 1, 42);
         Deck deck = new Deck(settings.deckCount(), settings.jokerCount(), 42);
         
-        Map<Integer, List<Event>> startEvents = game.startGame(settings, deck);
-        assertTrue(startEvents.containsKey(100));
-        assertTrue(startEvents.containsKey(200));
-        assertTrue(startEvents.get(100).stream().anyMatch(e -> e instanceof Event.Start));
-        assertTrue(startEvents.get(100).stream().anyMatch(e -> e instanceof Event.StartRound));
+        Map<String, List<Event>> startEvents = game.startGame(settings, deck);
+        assertTrue(startEvents.containsKey("PlayerA"));
+        assertTrue(startEvents.containsKey("PlayerB"));
+        assertTrue(startEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.Start));
+        assertTrue(startEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.StartRound));
         assertTrue(game.log().stream().anyMatch(e -> e instanceof Event.Start));
         assertTrue(game.log().stream().anyMatch(e -> e instanceof Event.StartRound));
     }
@@ -76,8 +80,8 @@ class GameTest {
         Game game = new Game(2);
 
         // Setup
-        User player1 = new User(100, "PlayerA");
-        User player2 = new User(200, "PlayerB");
+        User player1 = user("PlayerA", "192.168.0.10");
+        User player2 = user("PlayerB", "192.168.0.20");
         game.playerJoinRoom(player1);
         game.playerJoinRoom(player2);
 
@@ -86,18 +90,18 @@ class GameTest {
         game.startGame(settings, deck);
 
         // Process Draw event from player 0
-        Map<Integer, List<Event>> drawEvents = game.processClientEvent(100, new Event.Draw(0, null));
-        assertTrue(drawEvents.get(100).stream().anyMatch(e -> e instanceof Event.Draw));
+        Map<String, List<Event>> drawEvents = game.processClientEvent("PlayerA", new Event.Draw(0, null));
+        assertTrue(drawEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.Draw));
         assertTrue(game.log().stream().anyMatch(e -> e instanceof Event.Draw));
 
         // Process Discard event to end player 0's turn
         Card discardCard = new Card(Card.Suit.HEARTS, Card.Rank.SEVEN);
-        Map<Integer, List<Event>> discardEvents = game.processClientEvent(100, new Event.Discard(0, discardCard));
-        assertTrue(discardEvents.get(100).stream().anyMatch(e -> e instanceof Event.Discard));
+        Map<String, List<Event>> discardEvents = game.processClientEvent("PlayerA", new Event.Discard(0, discardCard));
+        assertTrue(discardEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.Discard));
 
         // Process DrawFromDiscard from player 1
-        Map<Integer, List<Event>> drawFromDiscardEvents = game.processClientEvent(200, new Event.DrawFromDiscard(1));
-        assertTrue(drawFromDiscardEvents.get(200).stream().anyMatch(e -> e instanceof Event.DrawFromDiscard));
+        Map<String, List<Event>> drawFromDiscardEvents = game.processClientEvent("PlayerB", new Event.DrawFromDiscard(1));
+        assertTrue(drawFromDiscardEvents.get("PlayerB").stream().anyMatch(e -> e instanceof Event.DrawFromDiscard));
     }
 
     @Test
@@ -105,8 +109,8 @@ class GameTest {
         Game game = new Game(2);
 
         // Add players and start
-        User player1 = new User(100, "PlayerA");
-        User player2 = new User(200, "PlayerB");
+        User player1 = user("PlayerA", "192.168.0.10");
+        User player2 = user("PlayerB", "192.168.0.20");
         game.playerJoinRoom(player1);
         game.playerJoinRoom(player2);
 
@@ -116,16 +120,16 @@ class GameTest {
 
         // Clients cannot send Start events
         User[] users = {player1, player2};
-        Map<Integer, List<Event>> invalidStart = game.processClientEvent(100, new Event.Start(users, settings));
-        assertTrue(invalidStart.get(100).stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
+        Map<String, List<Event>> invalidStart = game.processClientEvent("PlayerA", new Event.Start(users, settings));
+        assertTrue(invalidStart.get("PlayerA").stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
 
         // Clients cannot send StartRound events  
         Card[][] initialDraw = new Card[2][7];
-        Map<Integer, List<Event>> invalidStartRound = game.processClientEvent(100, new Event.StartRound(initialDraw, 0));
-        assertTrue(invalidStartRound.get(100).stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
+        Map<String, List<Event>> invalidStartRound = game.processClientEvent("PlayerA", new Event.StartRound(initialDraw, 0));
+        assertTrue(invalidStartRound.get("PlayerA").stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
 
         // Clients cannot send room events
-        Map<Integer, List<Event>> invalidJoin = game.processClientEvent(100, new Event.JoinRoom(player1));
-        assertTrue(invalidJoin.get(100).stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
+        Map<String, List<Event>> invalidJoin = game.processClientEvent("PlayerA", new Event.JoinRoom(player1));
+        assertTrue(invalidJoin.get("PlayerA").stream().anyMatch(e -> e instanceof Event.InvalidEventRejected));
     }
 }

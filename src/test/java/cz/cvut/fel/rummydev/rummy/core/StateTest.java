@@ -9,9 +9,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StateTest {
 
+    private static User user(String username, String ip) {
+        return new User(username, ip);
+    }
+
     private static State startedRoundState() {
-    User[] users = new User[] { new User(10, "A"), new User(20, "B") };
-    State state = new State(10);
+    User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+    State state = new State("A");
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.ITALIAN_RAMINO, 1, 0)));
 
     Card[][] initialDraw = new Card[][] {
@@ -38,8 +42,8 @@ class StateTest {
 
     @Test
     void testProcessStartAssignsPlayerVisibility() {
-        User[] users = new User[] { new User(10, "A"), new User(20, "B") };
-        State state = new State(20);
+        User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+        State state = new State("B");
 
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 0)));
 
@@ -49,8 +53,8 @@ class StateTest {
 
     @Test
     void testProcessStartRoundDealsCards() {
-        User[] users = new User[] { new User(10, "A"), new User(20, "B") };
-        State state = new State(20);
+        User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+        State state = new State("B");
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 0)));
 
         Card[][] initialDraw = new Card[][] {
@@ -113,8 +117,8 @@ class StateTest {
 
         @Test
         void isValidEventRequiresInitialMeldPointsWhenConfigured() {
-        User[] users = new User[] { new User(10, "A"), new User(20, "B") };
-        State state = new State(10);
+        User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+        State state = new State("A");
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 0)));
 
         Card[][] initialDraw = new Card[][] {
@@ -147,8 +151,8 @@ class StateTest {
 
         @Test
         void isValidEventAcceptsMultipleMeldGroupsAtOnce() {
-        User[] users = new User[] { new User(10, "A"), new User(20, "B") };
-        State state = new State(10);
+        User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+        State state = new State("A");
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 0)));
 
         Card[][] initialDraw = new Card[][] {

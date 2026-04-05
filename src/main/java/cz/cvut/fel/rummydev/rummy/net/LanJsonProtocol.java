@@ -11,8 +11,8 @@ final class LanJsonProtocol {
     private LanJsonProtocol() {
     }
 
-    static String writeClientMessage(int senderUserId, Event event) throws IOException {
-        return MAPPER.writeValueAsString(new ClientMessage(senderUserId, event));
+    static String writeClientMessage(String senderUsername, Event event) throws IOException {
+        return MAPPER.writeValueAsString(new ClientMessage(senderUsername, event));
     }
 
     static ClientMessage readClientMessage(String json) throws IOException {
@@ -27,6 +27,6 @@ final class LanJsonProtocol {
         return MAPPER.readValue(json, Event.class);
     }
 
-    record ClientMessage(int senderUserId, Event event) {
+    record ClientMessage(String senderUsername, Event event) {
     }
 }

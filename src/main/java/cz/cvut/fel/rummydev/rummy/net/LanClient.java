@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 public class LanClient {
-    private final int userId;
+    private final String username;
     private final State state;
     private volatile boolean connected;
     private volatile @Nullable Socket socket;
@@ -26,14 +26,14 @@ public class LanClient {
     private volatile @Nullable Thread receiveThread;
     private volatile @Nullable Consumer<Event> onEventReceived;
 
-    public LanClient(int userId, State state) {
-        this.userId = userId;
+    public LanClient(String username, State state) {
+        this.username = username;
         this.state = state;
         this.connected = false;
     }
 
-    public int userId() {
-        return userId;
+    public String username() {
+        return username;
     }
 
     public State state() {
@@ -50,7 +50,7 @@ public class LanClient {
         this.writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
         this.connected = true;
 
-        this.receiveThread = new Thread(this::receiveLoop, "lan-client-receive-" + userId);
+        this.receiveThread = new Thread(this::receiveLoop, "lan-client-receive-" + username);
         this.receiveThread.setDaemon(true);
         this.receiveThread.start();
     }
@@ -84,13 +84,16 @@ public class LanClient {
             throw new IllegalStateException("Client is not connected");
         }
         try {
-            String json = LanJsonProtocol.writeClientMessage(userId, event);
+            String json = LanJsonProtocol.writeClientMessage(username, event);
             activeWriter.write(json);
             activeWriter.newLine();
             activeWriter.flush();
         } catch (IOException e) {
             disconnect();
-            throw new IllegalStateException("Failed to send event", e);
+            throw new IllegalStateException(
+                    "Failed to send event " + event.getClass().getSimpleName() + ": " + e.getClass().getSimpleName() + " - " + e.getMessage(),
+                    e
+            );
         }
     }
 
@@ -98,8 +101,8 @@ public class LanClient {
         send(new Event.JoinRoom(user));
     }
 
-    public void removePlayer(int userIdToRemove) {
-        send(new Event.RemovePlayer(userIdToRemove));
+    public void removePlayer(String usernameToRemove) {
+        send(new Event.RemovePlayer(usernameToRemove));
     }
 
     public void editSettings(RoomSettings settings) {
@@ -107,7 +110,15 @@ public class LanClient {
     }
 
     public void announceReady() {
-        send(new Event.AnnounceReady(userId));
+        send(new Event.AnnounceReady(username));
+    }
+
+    public String localIpAddress() {
+        Socket activeSocket = socket;
+        if (activeSocket == null) {
+            return "0.0.0.0";
+        }
+        return activeSocket.getLocalAddress().getHostAddress();
     }
 
     public void draw(int playerId) {
@@ -145,7 +156,10 @@ public class LanClient {
                     callback.accept(processed);
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            System.err.println("[LanClient] Receive loop stopped: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+        } catch (RuntimeException e) {
+            System.err.println("[LanClient] Receive loop failed: " + e.getClass().getSimpleName() + " - " + e.getMessage());
         } finally {
             disconnect();
         }

@@ -13,6 +13,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,7 +24,7 @@ import java.util.concurrent.Executors;
 public class LanServer {
     private final Game game;
     private final Set<ClientConnection> connections;
-    private final Map<Integer, ClientConnection> playerConnections;
+    private final Map<String, ClientConnection> playerConnections;
 
     private volatile ExecutorService clientPool;
 
@@ -95,6 +96,14 @@ public class LanServer {
         this.announceOpenRoom = announceOpenRoom;
     }
 
+    public List<String> connectedUserIps() {
+        Set<String> uniqueIps = new LinkedHashSet<>();
+        for (ClientConnection connection : playerConnections.values()) {
+            uniqueIps.add(connection.socket.getInetAddress().getHostAddress());
+        }
+        return new ArrayList<>(uniqueIps);
+    }
+
     public void broadcastRoomAnnouncement() {
         if (!running) {
             return;
@@ -105,9 +114,9 @@ public class LanServer {
         }
     }
 
-    public Map<Integer, List<Event>> onClientEvent(int senderUserId, Event event) {
-        Game.NetworkUpdate update = game.processNetworkEvent(senderUserId, event);
-        Map<Integer, List<Event>> routed = update.eventsByUser();
+    public Map<String, List<Event>> onClientEvent(String senderUsername, Event event) {
+        Game.NetworkUpdate update = game.processNetworkEvent(senderUsername, event);
+        Map<String, List<Event>> routed = update.eventsByUser();
 
         dispatch(routed);
         if (announceOpenRoom && update.shouldRebroadcastRoom()) {
@@ -141,9 +150,16 @@ public class LanServer {
             String line;
             while (running && (line = connection.reader.readLine()) != null) {
                 LanJsonProtocol.ClientMessage message = LanJsonProtocol.readClientMessage(line);
-                connection.userId = message.senderUserId();
-                playerConnections.put(message.senderUserId(), connection);
-                onClientEvent(message.senderUserId(), message.event());
+                connection.username = message.senderUsername();
+                playerConnections.put(message.senderUsername(), connection);
+
+                Event event = message.event();
+                if (event instanceof Event.JoinRoom joinRoom) {
+                    String remoteIp = connection.socket.getInetAddress().getHostAddress();
+                    event = new Event.JoinRoom(new cz.cvut.fel.rummydev.rummy.core.User(joinRoom.user().username(), remoteIp));
+                }
+
+                onClientEvent(message.senderUsername(), event);
             }
         } catch (IOException ignored) {
         } finally {
@@ -151,8 +167,8 @@ public class LanServer {
         }
     }
 
-    private void dispatch(Map<Integer, List<Event>> eventsByUser) {
-        for (Map.Entry<Integer, List<Event>> entry : eventsByUser.entrySet()) {
+    private void dispatch(Map<String, List<Event>> eventsByUser) {
+        for (Map.Entry<String, List<Event>> entry : eventsByUser.entrySet()) {
             ClientConnection connection = playerConnections.get(entry.getKey());
             if (connection == null) {
                 continue;
@@ -178,10 +194,10 @@ public class LanServer {
 
     private void removeConnection(ClientConnection connection) {
         connections.remove(connection);
-        if (connection.userId != null) {
-            playerConnections.remove(connection.userId);
+        if (connection.username != null) {
+            playerConnections.remove(connection.username);
             if (announceOpenRoom) {
-                Game.NetworkUpdate update = game.processClientDisconnected(connection.userId);
+                Game.NetworkUpdate update = game.processClientDisconnected(connection.username);
                 dispatch(update.eventsByUser());
                 if (update.shouldRebroadcastRoom()) {
                     broadcastRoomAnnouncement();
@@ -202,13 +218,13 @@ public class LanServer {
         private final Socket socket;
         private final BufferedReader reader;
         private final BufferedWriter writer;
-        private volatile Integer userId;
+        private volatile String username;
 
         private ClientConnection(Socket socket) throws IOException {
             this.socket = socket;
             this.reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             this.writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
-            this.userId = null;
+            this.username = null;
         }
     }
 }

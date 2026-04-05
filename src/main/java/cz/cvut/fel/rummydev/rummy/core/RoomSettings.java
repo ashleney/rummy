@@ -2,6 +2,8 @@ package cz.cvut.fel.rummydev.rummy.core;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Optional;
+
 /**
  * Rule-level configuration parameters for a specific Rummy variant.
  *
@@ -49,5 +51,43 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
 
     public RoomSettings hideSeed() {
         return new RoomSettings(roundCount, deckCount, jokerCount, cardsPerPlayer, null, canDrawFromDiscardPile, mustUseDrawnDiscard, canReuseJoker, minInitialMeldPoints, requirePureSequence, requiredSequences, requiredPureSequences, mustDiscardToWin);
+    }
+
+    public Optional<RummyVariant> matchingPresetVariation() {
+        for (RummyVariant variant : RummyVariant.values()) {
+            RoomSettings preset = forVariant(variant, roundCount, 0);
+            if (sameRulesIgnoringSeed(preset)) {
+                return Optional.of(variant);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public boolean sameRulesIgnoringSeed(RoomSettings other) {
+        return roundCount == other.roundCount
+                && deckCount == other.deckCount
+                && jokerCount == other.jokerCount
+                && cardsPerPlayer == other.cardsPerPlayer
+                && canDrawFromDiscardPile == other.canDrawFromDiscardPile
+                && mustUseDrawnDiscard == other.mustUseDrawnDiscard
+                && canReuseJoker == other.canReuseJoker
+                && minInitialMeldPoints == other.minInitialMeldPoints
+                && requirePureSequence == other.requirePureSequence
+                && requiredSequences == other.requiredSequences
+                && requiredPureSequences == other.requiredPureSequences
+                && mustDiscardToWin == other.mustDiscardToWin;
+    }
+
+    public static String variationDisplayName(RummyVariant variant) {
+        String[] parts = variant.name().split("_");
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                builder.append(' ');
+            }
+            String lower = parts[i].toLowerCase();
+            builder.append(Character.toUpperCase(lower.charAt(0))).append(lower.substring(1));
+        }
+        return builder.toString();
     }
 }

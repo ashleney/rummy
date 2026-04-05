@@ -18,11 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LanLocalhostTest {
 
+    private static User user(String username, String ip) {
+        return new User(username, ip);
+    }
+
     @Test
     void serverSendsInitialRoomAnnouncementOnClientConnect() throws Exception {
         int port = findAvailablePort();
         LanServer server = new LanServer(new Game(4));
-        LanClient client = new LanClient(100, new State(100));
+        LanClient client = new LanClient("Alice", new State("Alice"));
 
         CountDownLatch announcementLatch = new CountDownLatch(1);
         AtomicReference<Event.AnnounceRoom> announcement = new AtomicReference<>();
@@ -52,8 +56,8 @@ class LanLocalhostTest {
     void joinRoomBroadcastReachesMultipleLocalClients() throws Exception {
         int port = findAvailablePort();
         LanServer server = new LanServer(new Game(4));
-        LanClient clientA = new LanClient(100, new State(100));
-        LanClient clientB = new LanClient(200, new State(200));
+        LanClient clientA = new LanClient("Alice", new State("Alice"));
+        LanClient clientB = new LanClient("Bob", new State("Bob"));
 
         CountDownLatch bothSeeTwoPlayersLatch = new CountDownLatch(2);
 
@@ -74,8 +78,8 @@ class LanLocalhostTest {
             clientA.connect("127.0.0.1", port);
             clientB.connect("127.0.0.1", port);
 
-            clientA.joinRoom(new User(100, "Alice"));
-            clientB.joinRoom(new User(200, "Bob"));
+            clientA.joinRoom(user("Alice", "127.0.0.1"));
+            clientB.joinRoom(user("Bob", "127.0.0.1"));
 
             assertTrue(bothSeeTwoPlayersLatch.await(3, TimeUnit.SECONDS), "Both clients should see two players");
             assertEquals(2, server.game().getRoomPlayers().size());
@@ -87,10 +91,10 @@ class LanLocalhostTest {
     }
 
     @Test
-    void serverRejectsJoinWithMismatchedSenderId() throws Exception {
+    void serverRejectsJoinWithMismatchedSenderUsername() throws Exception {
         int port = findAvailablePort();
         LanServer server = new LanServer(new Game(4));
-        LanClient client = new LanClient(100, new State(100));
+        LanClient client = new LanClient("Alice", new State("Alice"));
 
         CountDownLatch rejectedLatch = new CountDownLatch(1);
 
@@ -103,10 +107,10 @@ class LanLocalhostTest {
             });
             client.connect("127.0.0.1", port);
 
-            // Intentionally mismatched payload user id: sender is 100, JoinRoom says 999.
-            client.send(new Event.JoinRoom(new User(999, "WrongUser")));
+            // Intentionally mismatched payload username: sender is Alice, JoinRoom says WrongUser.
+            client.send(new Event.JoinRoom(user("WrongUser", "127.0.0.1")));
 
-            assertTrue(rejectedLatch.await(3, TimeUnit.SECONDS), "Expected InvalidEventRejected for mismatched sender id");
+            assertTrue(rejectedLatch.await(3, TimeUnit.SECONDS), "Expected InvalidEventRejected for mismatched sender username");
         } finally {
             client.disconnect();
             server.stop();
