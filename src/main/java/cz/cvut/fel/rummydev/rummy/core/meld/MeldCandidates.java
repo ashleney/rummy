@@ -12,6 +12,7 @@ public final class MeldCandidates {
     private MeldCandidates() {
     }
 
+    /** Returns all non-overlapping meld combinations that can be built from the given cards. */
     public static List<List<Meld>> meldCombinations(List<Card> cards) {
         List<Candidate> candidates = findMeldCandidates(cards);
         List<List<Meld>> combinations = new ArrayList<>();
@@ -19,6 +20,7 @@ public final class MeldCandidates {
         return combinations;
     }
 
+    /** Returns all meld combinations after adding one extra card to the provided cards. */
     public static List<List<Meld>> meldCombinationsWith(List<Card> cards, Card card) {
         List<Card> cardsWithExtra = new ArrayList<>(cards);
         cardsWithExtra.add(card);

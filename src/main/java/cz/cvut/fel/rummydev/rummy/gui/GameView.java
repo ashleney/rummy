@@ -62,6 +62,7 @@ public class GameView extends BorderPane {
     private BiConsumer<Integer, Card> onAddToMeld;
     private Consumer<String> onChatSend;
 
+    /** Creates the in-game board view with piles, melds, hand actions, and chat. */
     public GameView() {
         this.selectedHandIndexes = new HashSet<>();
         this.handCards = new ArrayList<>();
@@ -195,34 +196,42 @@ public class GameView extends BorderPane {
         setMinHeight(700);
     }
 
+    /** Sets top header text shown above gameplay area. */
     public void setHeader(String text) {
         headerLabel.setText(text);
     }
 
+    /** Sets callback for clicking draw pile. */
     public void setOnDrawPileClicked(Consumer<Void> callback) {
         onDrawPileClicked = callback;
     }
 
+    /** Sets callback for clicking discard pile. */
     public void setOnDiscardPileClicked(Consumer<Void> callback) {
         onDiscardPileClicked = callback;
     }
 
+    /** Sets callback for melding currently selected hand cards. */
     public void setOnMeldSelected(Consumer<List<Card>> callback) {
         onMeldSelected = callback;
     }
 
+    /** Sets callback for discarding currently selected card. */
     public void setOnDiscardSelected(Consumer<Card> callback) {
         onDiscardSelected = callback;
     }
 
+    /** Sets callback for adding selected card to selected meld row. */
     public void setOnAddToMeld(BiConsumer<Integer, Card> callback) {
         onAddToMeld = callback;
     }
 
+    /** Sets callback for sending chat text from input field. */
     public void setOnChatSend(Consumer<String> callback) {
         onChatSend = callback;
     }
 
+    /** Binds chat display area to an observable message list. */
     public void bindChatMessages(ObservableList<String> messages) {
         messages.addListener((javafx.collections.ListChangeListener.Change<? extends String> change) -> {
             chatArea.setText(String.join("\n", messages));
@@ -231,6 +240,7 @@ public class GameView extends BorderPane {
         chatArea.setText(String.join("\n", messages));
     }
 
+    /** Refreshes all gameplay widgets from current state and local username context. */
     public void refreshFromState(State state, String localUsername) {
         lastState = state;
         Integer currentPlayerId = state.currentPlayerId();

@@ -3,6 +3,7 @@ package cz.cvut.fel.rummydev.rummy.core;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.jetbrains.annotations.NotNull;
 
+/** Immutable card value with optional joker flag. */
 public record Card(Suit suit, Rank rank, boolean isJoker) {
     public enum Suit {
         HEARTS("H"),
@@ -41,32 +42,38 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         }
     }
 
-    /** Standard constructor for regular cards */
+    /** Creates a non-joker card with the given suit and rank. */
     public Card(Suit suit, Rank rank) {
         this(suit, rank, false);
     }
 
+    /** Creates an unassigned joker card. */
     public static Card createJoker() {
         return new Card(null, null, true);
     }
+    /** Creates a hidden card placeholder used for unknown cards. */
     public static Card createUnknown() {
         return new Card(null, null, false);
     }
 
+    /** Creates a joker temporarily assigned to a concrete suit and rank. */
     public static Card createAssignedJoker(Suit newSuit, Rank newRank) {
         return new Card(newSuit, newRank, true);
     }
 
     @JsonIgnore
+    /** Returns true when this card is a joker without an assigned rank/suit. */
     public boolean isDefaultJoker() {
         return isJoker && (suit == null || rank == null);
     }
 
     @JsonIgnore
+    /** Returns true when this card does not expose rank or suit information. */
     public boolean isUnknown() {
         return suit == null || rank == null;
     }
 
+    /** Returns a compact textual representation of this card. */
     public @NotNull String toString() {
         if (isJoker) {
             if (isDefaultJoker()) {
@@ -81,11 +88,13 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
     }
 
     @JsonIgnore
+    /** Returns the numeric rank value used for scoring, or 0 for unknown cards. */
     public int getValue() {
         return rank != null ? rank.value : 0;
     }
 
     @JsonIgnore
+    /** Returns the image file name corresponding to this card. */
     public String imageFileName() {
         if (isDefaultJoker()) {
             return "JK.png";
@@ -96,6 +105,7 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         return rank.symbol + suit.symbol.toUpperCase() + ".png";
     }
 
+    /** Encodes a card into an integer identifier for compact comparisons. */
     public static int cardToInt(Card card) {
         if (card.isDefaultJoker()) {
             return 0;

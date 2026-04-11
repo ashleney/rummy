@@ -12,6 +12,7 @@ public class Set extends Meld {
     }
 
     @Override
+    /** Returns SET as the meld type. */
     public MeldType getMeldType() {
         return MeldType.SET;
     }
@@ -36,6 +37,7 @@ public class Set extends Meld {
     }
 
     @Override
+    /** Returns a human-readable representation of this set. */
     public String toString() {
         return "Set" + cards;
     }

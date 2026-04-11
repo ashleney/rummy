@@ -46,15 +46,18 @@ public final class LanDiscoveryService {
     private volatile DatagramSocket broadcasterSocket;
     private volatile boolean running;
 
+    /** Creates discovery service with default room time-to-live. */
     public LanDiscoveryService() {
         this(DEFAULT_TTL_MILLIS);
     }
 
+    /** Creates discovery service with a custom room time-to-live in milliseconds. */
     public LanDiscoveryService(long ttlMillis) {
         this.ttlMillis = ttlMillis;
         this.running = false;
     }
 
+    /** Starts listening for room announcements and emits updated room snapshots. */
     public synchronized void startListening(Consumer<List<LanDiscoveredRoom>> onRoomsChanged) {
         if (running) {
             return;
@@ -64,6 +67,7 @@ public final class LanDiscoveryService {
         scheduler.scheduleAtFixedRate(() -> cleanupExpired(onRoomsChanged), 1, 1, TimeUnit.SECONDS);
     }
 
+    /** Starts periodic broadcasting of this server's room announcement payload. */
     public synchronized void startBroadcasting(IntSupplier serverPortSupplier, Supplier<Event.AnnounceRoom> roomSupplier) {
         if (broadcasterSocket != null && !broadcasterSocket.isClosed()) {
             return;
@@ -79,6 +83,7 @@ public final class LanDiscoveryService {
         scheduler.scheduleAtFixedRate(() -> broadcast(serverPortSupplier, roomSupplier), 0, 1, TimeUnit.SECONDS);
     }
 
+    /** Stops listening/broadcasting, clears discovered rooms, and shuts down executors. */
     public synchronized void stop() {
         running = false;
 

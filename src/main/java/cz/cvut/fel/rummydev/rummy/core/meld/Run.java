@@ -13,6 +13,7 @@ public class Run extends Meld {
     }
 
     @Override
+    /** Returns RUN as the meld type. */
     public MeldType getMeldType() {
         return MeldType.RUN;
     }
@@ -81,6 +82,7 @@ public class Run extends Meld {
     }
 
     @Override
+    /** Returns a human-readable representation of this run. */
     public String toString() {
         return "Run" + cards;
     }

@@ -52,6 +52,7 @@ public sealed interface Event {
     record Discard(int playerId, Card card) implements Event {}
     /// Player created a group of melds, sent by client.
     record Meld(int playerId, Card[][] melds) implements Event {
+        /** Returns all cards from all meld groups flattened into one array. */
         public Card[] flattenedCards() {
             java.util.ArrayList<Card> allCards = new java.util.ArrayList<>();
             for (Card[] meldGroup : melds) {
@@ -73,6 +74,7 @@ public sealed interface Event {
     /// Last event from a player was invalid and had to be rejected, sent by server to only one client.
     record InvalidEventRejected(String reason) implements Event {}
 
+    /** Returns an event view with hidden information redacted for the specified player. */
     public static Event anonymize(Event abstractEvent, int playerId) {
         return switch (abstractEvent) {
             case AnnounceRoom event -> event;

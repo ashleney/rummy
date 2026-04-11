@@ -54,6 +54,7 @@ public class RoomView extends VBox {
     private Consumer<RoomSettings> onApplyRules;
     private Runnable onReady;
 
+    /** Creates the lobby room view with player list, rule controls, and ready action. */
     public RoomView() {
         super(12);
 
@@ -154,26 +155,32 @@ public class RoomView extends VBox {
             setMinWidth(700);
     }
 
+    /** Sets callback for applying a preset variant. */
     public void setOnApplyPreset(Consumer<RoomSettings.RummyVariant> onApplyPreset) {
         this.onApplyPreset = onApplyPreset;
     }
 
+    /** Sets callback for applying manually edited room settings. */
     public void setOnApplyRules(Consumer<RoomSettings> onApplyRules) {
         this.onApplyRules = onApplyRules;
     }
 
+    /** Sets callback for ready button action. */
     public void setOnReady(Runnable onReady) {
         this.onReady = onReady;
     }
 
+    /** Sets header text shown at top of room view. */
     public void setHeader(String header) {
         roomHeaderLabel.setText(header);
     }
 
+    /** Sets textual label for currently active rules preset. */
     public void setCurrentPresetText(String text) {
         currentPresetLabel.setText(text);
     }
 
+    /** Enables or disables host-editable rule controls. */
     public void setRuleControlsEditable(boolean editable) {
         presetComboBox.setDisable(false);
         applyPresetButton.setDisable(false);
@@ -231,6 +238,7 @@ public class RoomView extends VBox {
 
     }
 
+    /** Renders room players, readiness, and settings snapshot for the current endpoint/user. */
     public void renderRoom(Event.AnnounceRoom room, String endpoint, String currentUsername, RummyGameModel gameModel) {
         if (room == null) {
             displayPlayers.clear();
@@ -283,6 +291,7 @@ public class RoomView extends VBox {
         }
     }
 
+    /** Populates editable controls from a settings object. */
     public void populateFromSettings(RoomSettings settings) {
         if (settings == null) {
             return;

@@ -20,10 +20,12 @@ public abstract class Meld {
         SET
     }
 
+    /** Returns the concrete meld type of this meld instance. */
     public abstract MeldType getMeldType();
 
     protected abstract boolean validate();
 
+    /** Creates a validated meld from cards or throws IllegalArgumentException when no meld fits. */
     public static Meld createMeld(List<Card> cards) throws IllegalArgumentException {
         if (cards.size() < 3) {
             throw new IllegalArgumentException("Cannot create a meld from less than 3 cards");
@@ -83,6 +85,7 @@ public abstract class Meld {
         throw new IllegalArgumentException("Cards do not form a valid meld");
     }
 
+    /** Adds a card to this meld or throws IllegalArgumentException if the meld would become invalid. */
     public void addCard(Card card) throws IllegalArgumentException {
         cards.add(card);
         if (!validate()) {
@@ -91,6 +94,7 @@ public abstract class Meld {
         }
     }
 
+    /** Returns true when this meld contains at least one joker card. */
     public boolean hasJoker() {
         for (Card card : cards) {
             if (card.isJoker()) {
@@ -100,6 +104,7 @@ public abstract class Meld {
         return false;
     }
 
+    /** Replaces the first joker with the given card or throws IllegalArgumentException when replacement is invalid. */
     public void replaceFirstJoker(Card replacement) {
         for (int i = 0; i < cards.size(); i++) {
             if (cards.get(i).isJoker()) {
@@ -114,10 +119,12 @@ public abstract class Meld {
         throw new IllegalArgumentException("Meld does not contain a joker to replace");
     }
 
+    /** Returns an immutable view of cards contained in this meld. */
     public List<Card> getCards() {
         return Collections.unmodifiableList(cards);
     }
 
+    /** Returns the sum of card point values in this meld. */
     public int points() {
         int sum = 0;
         for (Card card : cards) {
@@ -137,6 +144,7 @@ public abstract class Meld {
     }
 
     @Override
+    /** Returns a textual representation containing meld type and cards. */
     public String toString() {
         return getMeldType() + cards.toString();
     }

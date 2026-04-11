@@ -22,6 +22,7 @@ public class HomeView extends VBox {
 
     private Consumer<LanDiscoveredRoom> onJoinRoom;
 
+    /** Creates the home screen with username input, create button, and discovered-room list. */
     public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
         super(10);
 
@@ -40,14 +41,17 @@ public class HomeView extends VBox {
         setStyle("-fx-padding: 16;");
     }
 
+    /** Returns currently typed username text. */
     public String username() {
         return usernameField.getText();
     }
 
+    /** Sets username field value. */
     public void setUsername(String username) {
         usernameField.setText(username);
     }
 
+    /** Returns trimmed username, generating and storing one when field is empty. */
     public String ensuredUsername(Supplier<String> usernameGenerator) {
         String typed = username();
         if (typed == null) {
@@ -64,10 +68,12 @@ public class HomeView extends VBox {
         return trimmed;
     }
 
+    /** Enables or disables the create-room button. */
     public void setCreateRoomEnabled(boolean enabled) {
         createRoomButton.setDisable(!enabled);
     }
 
+    /** Sets callback invoked when user clicks Join on a discovered room. */
     public void setOnJoinRoom(Consumer<LanDiscoveredRoom> onJoinRoom) {
         this.onJoinRoom = onJoinRoom;
     }

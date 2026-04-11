@@ -33,6 +33,7 @@ public class State {
     Meld[] melds;
     Set<String> readyPlayers;
 
+    /** Creates mutable round state optionally bound to a local username. */
     public State(@Nullable String selfUsername) {
         this.selfUsername = selfUsername;
         this.currentPlayerHasDrawnThisTurn = false;
@@ -40,14 +41,17 @@ public class State {
         this.readyPlayers = new HashSet<>();
     }
 
+    /** Returns true when the given player currently has no cards left. */
     public boolean playerWon(int playerId) {
         return players[playerId].cardCount() == 0;
     }
 
+    /** Returns true when the draw deck is empty. */
     public boolean deckEmpty() {
         return deck.isEmpty();
     }
 
+    /** Returns null for valid events or a human-readable reason describing why an event is invalid. */
     public @Nullable String invalidReason(Event abstractEvent) {
         if (currentPlayerId == null) {
             return "Round not started";
@@ -116,10 +120,12 @@ public class State {
 
     /// Is this event valid *when sent by the client*.
     /// Clients should always send valid events, this should only be checked server-side.
+    /** Returns true when a client event is currently valid for this state. */
     public boolean isValidEvent(Event abstractEvent) {
         return invalidReason(abstractEvent) == null;
     }
 
+    /** Returns currently allowed actions for the specified player id. */
     public List<PlayerAction> allowedActionsForPlayer(int playerId) {
         if (!isValidPlayerId(playerId) || currentPlayerId == null || playerId != currentPlayerId) {
             return List.of();
@@ -151,6 +157,7 @@ public class State {
         return List.copyOf(actions);
     }
 
+    /** Returns currently allowed actions for the local player. */
     public List<PlayerAction> allowedActionsForSelf() {
         if (selfPlayerId == null || !isValidPlayerId(selfPlayerId)) {
             return List.of();
@@ -158,6 +165,7 @@ public class State {
         return allowedActionsForPlayer(selfPlayerId);
     }
 
+    /** Returns currently allowed actions for the player whose turn it is. */
     public List<PlayerAction> allowedActionsForCurrentPlayer() {
         if (currentPlayerId == null || !isValidPlayerId(currentPlayerId)) {
             return List.of();
@@ -165,6 +173,7 @@ public class State {
         return allowedActionsForPlayer(currentPlayerId);
     }
 
+    /** Applies one event to state and returns the event variant that should be propagated further. */
     public Event processEvent(Event abstractEvent) {
         Event modifiedEvent = abstractEvent;
         switch (abstractEvent) {
@@ -293,26 +302,32 @@ public class State {
         return modifiedEvent;
     }
 
+    /** Returns local player's id or null when unknown. */
     public @Nullable Integer selfPlayerId() {
         return selfPlayerId;
     }
 
+    /** Returns current turn player id or null when no round is active. */
     public @Nullable Integer currentPlayerId() {
         return currentPlayerId;
     }
 
+    /** Returns true when a round has started and not yet ended. */
     public boolean roundStarted() {
         return roundStarted;
     }
 
+    /** Returns a snapshot copy of current players. */
     public Player[] playersSnapshot() {
         return players == null ? new Player[0] : Arrays.copyOf(players, players.length);
     }
 
+    /** Returns a snapshot copy of current melds on table. */
     public Meld[] meldsSnapshot() {
         return melds == null ? new Meld[0] : Arrays.copyOf(melds, melds.length);
     }
 
+    /** Returns local player's visible cards or an empty array when unavailable. */
     public Card[] selfCards() {
         if (players == null || selfPlayerId == null || !isValidPlayerId(selfPlayerId)) {
             return new Card[0];
@@ -320,6 +335,7 @@ public class State {
         return players[selfPlayerId].cards();
     }
 
+    /** Returns top discard card or null when discard pile is empty. */
     public @Nullable Card topDiscardOrNull() {
         if (discardPile == null || discardPile.isEmpty()) {
             return null;
@@ -327,10 +343,12 @@ public class State {
         return discardPile.topCard();
     }
 
+    /** Returns true when the given username has announced readiness. */
     public boolean isPlayerReady(String username) {
         return readyPlayers.contains(username);
     }
 
+    /** Returns null when add-to-meld is allowed, otherwise a detailed rejection reason. */
     public @Nullable String canAddToMeldReason(int playerId, int meldId, Card card) {
         return canAddToMeldReasonInternal(playerId, meldId, card);
     }

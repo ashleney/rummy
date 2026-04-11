@@ -20,6 +20,7 @@ import java.util.Optional;
  * @param requiredPureSequences  minimum number of pure (joker-free) sequences required
  * @param mustDiscardToWin       whether a player must discard as the final action to win
  */
+/** Immutable room rules configuration shared across lobby and round lifecycle. */
 public record RoomSettings(int roundCount, int deckCount, int jokerCount, int cardsPerPlayer, @Nullable Integer seed,
         boolean canDrawFromDiscardPile, boolean mustUseDrawnDiscard, boolean canReuseJoker, int minInitialMeldPoints,
         boolean requirePureSequence, int requiredSequences, int requiredPureSequences, boolean mustDiscardToWin) {
@@ -28,6 +29,7 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
         SCALA_40, ITALIAN_RAMINO, RUMINO, GIN_RUMMY, INDIAN_RUMMY, KALOOKI, CHINCHON, CONQUIAN
     }
 
+    /** Creates room settings for a predefined variant with optional RNG seed. */
     public static RoomSettings forVariant(RummyVariant variant, int roundCount, @Nullable Integer seed) {
         return switch (variant) {
         // https://www.rummyrulebook.com/pages/scala-quaranta/
@@ -49,14 +51,17 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
         };
     }
 
+    /** Creates room settings for a predefined variant with a non-null RNG seed. */
     public static RoomSettings forVariant(RummyVariant variant, int roundCount, int seed) {
         return forVariant(variant, roundCount, Integer.valueOf(seed));
     }
 
+    /** Returns a copy of these settings with seed removed for client-safe sharing. */
     public RoomSettings hideSeed() {
         return new RoomSettings(roundCount, deckCount, jokerCount, cardsPerPlayer, null, canDrawFromDiscardPile, mustUseDrawnDiscard, canReuseJoker, minInitialMeldPoints, requirePureSequence, requiredSequences, requiredPureSequences, mustDiscardToWin);
     }
 
+    /** Returns the matching preset variant when these rules equal one of the built-in presets. */
     public Optional<RummyVariant> matchingPresetVariation() {
         for (RummyVariant variant : RummyVariant.values()) {
             RoomSettings preset = forVariant(variant, roundCount, 0);
@@ -67,6 +72,7 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
         return Optional.empty();
     }
 
+    /** Returns true when both settings define identical rules except for RNG seed. */
     public boolean sameRulesIgnoringSeed(RoomSettings other) {
         return roundCount == other.roundCount
                 && deckCount == other.deckCount
@@ -82,6 +88,7 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
                 && mustDiscardToWin == other.mustDiscardToWin;
     }
 
+    /** Converts a variant enum constant into a human-readable display name. */
     public static String variationDisplayName(RummyVariant variant) {
         String[] parts = variant.name().split("_");
         StringBuilder builder = new StringBuilder();

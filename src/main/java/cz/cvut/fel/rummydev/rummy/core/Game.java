@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 
 /// Server-side game controller. Manages pre-game lobby and in-game state.
 public class Game {
+    /** Result of processing one network action with routed events and rebroadcast hint. */
     public record NetworkUpdate(Map<String, List<Event>> eventsByUser, boolean shouldRebroadcastRoom) {
     }
 
@@ -27,6 +28,7 @@ public class Game {
     protected State state;
     protected List<Event> log;
 
+    /** Creates a server-side game controller for a room with the given max player count. */
     public Game(int maxPlayers) {
         this.maxPlayers = maxPlayers;
         this.roomPlayers = new ArrayList<>();
@@ -38,6 +40,7 @@ public class Game {
         this.readyPlayers = new java.util.HashSet<>();
     }
 
+    /** Processes one network event and returns routed user events plus room rebroadcast hint. */
     public synchronized NetworkUpdate processNetworkEvent(String senderUsername, Event event) {
         Map<String, List<Event>> events;
         boolean shouldRebroadcastRoom = false;
@@ -71,6 +74,7 @@ public class Game {
         return new NetworkUpdate(events, shouldRebroadcastRoom);
     }
 
+    /** Processes disconnection for a known user and returns resulting routed updates. */
     public synchronized NetworkUpdate processClientDisconnected(String username) {
         boolean knownPlayer = roomPlayers.stream().anyMatch(player -> player.username().equals(username));
         if (!knownPlayer) {
@@ -130,13 +134,13 @@ public class Game {
         return false;
     }
 
-    /// Get the current room state for LAN broadcasting
+    /** Returns the current room announcement snapshot for LAN broadcasting. */
     public Event.AnnounceRoom getRoomState() {
         User[] players = roomPlayers.toArray(new User[0]);
         return new Event.AnnounceRoom(players, maxPlayers, null, roomSettings);
     }
 
-    /// Handle a client joining the room. Returns events to broadcast.
+    /** Handles room join request and returns events to broadcast to affected clients. */
     public Map<String, List<Event>> playerJoinRoom(User user) {
         Map<String, List<Event>> events = new HashMap<>();
         
@@ -170,7 +174,7 @@ public class Game {
         return events;
     }
 
-    /// Handle a client leaving the room. Returns events to broadcast.
+    /** Handles player removal request and returns events to broadcast to affected clients. */
     public Map<String, List<Event>> playerRemovePlayer(String username, String requesterUsername) {
         Map<String, List<Event>> events = new HashMap<>();
         
@@ -201,7 +205,7 @@ public class Game {
         return events;
     }
 
-    /// Handle room owner editing settings. Returns events to broadcast.
+    /** Handles room settings edit request and returns events to broadcast to affected clients. */
     public Map<String, List<Event>> editSettings(String requesterUsername, RoomSettings newSettings) {
         Map<String, List<Event>> events = new HashMap<>();
 
@@ -227,7 +231,7 @@ public class Game {
         return events;
     }
 
-    /// Handle player announcing ready. Auto-starts game if all are ready.
+    /** Handles ready announcement and may auto-start the game when all players are ready. */
     public Map<String, List<Event>> announceReady(String username) {
         Map<String, List<Event>> events = new HashMap<>();
 
@@ -262,20 +266,22 @@ public class Game {
         return events;
     }
 
+    /** Returns true when the room already reached max player capacity. */
     public boolean isFull() {
         return roomPlayers.size() >= maxPlayers;
     }
 
+    /** Returns a copy of players currently present in the room lobby. */
     public List<User> getRoomPlayers() {
         return new ArrayList<>(roomPlayers);
     }
 
+    /** Sets room settings used when starting the game. */
     public void setRoomSettings(RoomSettings settings) {
         this.roomSettings = settings;
     }
 
-    /// Start the game with current room players and settings. Server calls this.
-    /// Returns Start and StartRound events to send to clients.
+    /** Starts a game and returns routed start events; throws IllegalStateException if lobby is invalid. */
     public Map<String, List<Event>> startGame(RoomSettings settings, Deck deck) {
         Map<String, List<Event>> events = new HashMap<>();
         
@@ -334,13 +340,13 @@ public class Game {
         return initialDraw;
     }
 
+    /** Returns processed game event log in insertion order. */
     public List<Event> log() {
         return log;
     }
 
 
-    /// Process a client-sent event. Server calls this only during game.
-    /// REJECT Event.Start, Event.StartRound, Event.AnnounceRoom, Event.JoinRoom, Event.LeaveRoom
+    /** Processes an in-game client event and returns per-user routed responses. */
     public Map<String, List<Event>> processClientEvent(String username, Event abstractEvent) {
         Map<String, List<Event>> events = new HashMap<>();
         

@@ -8,6 +8,7 @@ public final class LanAddressResolver {
     private LanAddressResolver() {
     }
 
+    /** Returns preferred site-local IPv4 address, or loopback when none is available. */
     public static String preferredLocalHostAddress() {
         try {
             java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();

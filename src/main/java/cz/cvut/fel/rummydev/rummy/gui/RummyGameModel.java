@@ -57,37 +57,45 @@ public class RummyGameModel {
     private Consumer<String> onLog;
     private Consumer<String> onErrorLog;
 
+    /** Creates the GUI model and initializes observable state containers. */
     public RummyGameModel() {
     }
 
     // ======================== Observable Properties ========================
 
+    /** Returns observable list of discovered LAN rooms. */
     public ObservableList<LanDiscoveredRoom> getDiscoveredServersObservable() {
         return discoveredServers;
     }
 
+    /** Returns observable chat message list used by game view. */
     public ObservableList<String> getChatMessagesObservable() {
         return chatMessages;
     }
 
+    /** Returns property storing textual room endpoint description. */
     public StringProperty currentRoomEndpointProperty() {
         return currentRoomEndpoint;
     }
 
+    /** Returns property containing the latest room announcement event. */
     public ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoomProperty() {
         return lastAnnouncedRoom;
     }
 
+    /** Returns property exposing current mutable game state instance. */
     public ObjectProperty<State> currentStateProperty() {
         return currentState;
     }
 
     // ======================== Lifecycle & Initialization ========================
 
+    /** Starts LAN room discovery and updates observable server list. */
     public void startDiscovery() {
         discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
     }
 
+    /** Stops networking/discovery and releases resources held by model. */
     public void stop() {
         if (localClient != null) {
             localClient.disconnect();
@@ -103,6 +111,7 @@ public class RummyGameModel {
 
     // ======================== Room Management ========================
 
+    /** Hosts a new local room server and joins it as the given username. */
     public void createNewRoom(String username) {
         if (localServer != null && localServer.isRunning()) {
             log("Server is already running on port " + localServer.port());
@@ -145,6 +154,7 @@ public class RummyGameModel {
         });
     }
 
+    /** Connects to a discovered room and joins it as the given username. */
     public void joinDiscoveredRoom(LanDiscoveredRoom discoveredServer, String username) {
         if (localClient != null && localClient.isConnected()) {
             log("Already connected to a room. Restart the app to join another room.");
@@ -183,6 +193,7 @@ public class RummyGameModel {
 
     // ======================== Room Settings & Rules ========================
 
+    /** Applies a predefined ruleset variant if current user is host. */
     public void applyPreset(RoomSettings.RummyVariant variant) {
         LanClient client = localClient;
         Event.AnnounceRoom room = lastAnnouncedRoom.get();
@@ -200,6 +211,7 @@ public class RummyGameModel {
         log("Requested preset change to " + RoomSettings.variationDisplayName(variant));
     }
 
+    /** Applies custom room rules if current user is host. */
     public void applyRules(RoomSettings settings) {
         LanClient client = localClient;
         Event.AnnounceRoom room = lastAnnouncedRoom.get();
@@ -218,6 +230,7 @@ public class RummyGameModel {
 
     // ======================== Game Actions ========================
 
+    /** Announces readiness to start game for current user. */
     public void requestStartGame() {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -227,6 +240,7 @@ public class RummyGameModel {
         client.announceReady();
     }
 
+    /** Sends draw-from-deck action for current local player. */
     public void drawFromDeck() {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -239,6 +253,7 @@ public class RummyGameModel {
         client.draw(selfPlayerId);
     }
 
+    /** Sends draw-from-discard action for current local player. */
     public void drawFromDiscard() {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -251,6 +266,7 @@ public class RummyGameModel {
         client.drawFromDiscard(selfPlayerId);
     }
 
+    /** Sends discard action for current local player. */
     public void discardCard(Card card) {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -263,6 +279,7 @@ public class RummyGameModel {
         client.discard(selfPlayerId, card);
     }
 
+    /** Sends meld action built from selected cards when selection is valid. */
     public void meldCards(List<Card> selectedCards) {
         LanClient client = localClient;
         if (client == null || !client.isConnected() || selectedCards.size() < 3) {
@@ -276,6 +293,7 @@ public class RummyGameModel {
         client.meld(selfPlayerId, new Card[][] { group });
     }
 
+    /** Sends add-to-meld action for current local player. */
     public void addToMeld(int meldId, Card selectedCard) {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -288,6 +306,7 @@ public class RummyGameModel {
         client.addToMeld(selfPlayerId, meldId, selectedCard);
     }
 
+    /** Sends a trimmed chat message when non-empty and connected. */
     public void sendChat(String message) {
         LanClient client = localClient;
         if (client == null || !client.isConnected()) {
@@ -302,16 +321,19 @@ public class RummyGameModel {
 
     // ======================== State Queries ========================
 
+    /** Returns username of the connected local client, or null when absent. */
     public String getCurrentUsername() {
         LanClient client = localClient;
         return client == null ? null : client.username();
     }
 
+    /** Returns current mutable state object, or null when no client exists. */
     public State getState() {
         LanClient client = localClient;
         return client == null ? null : client.state();
     }
 
+    /** Returns true when current local user is host of the active room. */
     public boolean isCurrentUserHost() {
         Event.AnnounceRoom room = lastAnnouncedRoom.get();
         if (room == null || room.players() == null || room.players().length == 0) {
@@ -322,11 +344,13 @@ public class RummyGameModel {
         return currentUsername != null && currentUsername.equals(firstPlayerUsername);
     }
 
+    /** Returns true when the given username is marked ready in local state. */
     public boolean isPlayerReady(String username) {
         State state = getState();
         return state != null && state.isPlayerReady(username);
     }
 
+    /** Returns true when a local client exists and is connected. */
     public boolean isConnected() {
         LanClient client = localClient;
         return client != null && client.isConnected();
@@ -397,10 +421,12 @@ public class RummyGameModel {
 
     // ======================== Logging ========================
 
+    /** Sets listener for informational log lines emitted by model. */
     public void setOnLog(Consumer<String> listener) {
         this.onLog = listener;
     }
 
+    /** Sets listener for error log lines emitted by model. */
     public void setOnErrorLog(Consumer<String> listener) {
         this.onErrorLog = listener;
     }

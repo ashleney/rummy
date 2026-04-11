@@ -19,6 +19,7 @@ public class RummyApp extends Application {
     private RummyGameModel gameModel;
 
     @Override
+    /** Initializes scenes, binds model callbacks, and starts discovery on app launch. */
     public void start(Stage stage) {
         primaryStage = stage;
         gameModel = new RummyGameModel();
@@ -108,6 +109,7 @@ public class RummyApp extends Application {
     }
 
     @Override
+    /** Stops model services and delegates shutdown to JavaFX Application. */
     public void stop() throws Exception {
         gameModel.stop();
         super.stop();

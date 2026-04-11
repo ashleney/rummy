@@ -34,6 +34,7 @@ public class LanServer {
     private volatile ServerSocket serverSocket;
     private volatile int port;
 
+    /** Creates a LAN server bound to the provided game controller. */
     public LanServer(Game game) {
         this.game = game;
         this.connections = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -44,10 +45,12 @@ public class LanServer {
         this.port = -1;
     }
 
+    /** Returns server-side game controller used for routing and state transitions. */
     public Game game() {
         return game;
     }
 
+    /** Starts accepting clients on given port; throws IOException when socket bind fails. */
     public synchronized void start(int port) throws IOException {
         if (running) {
             throw new IllegalStateException("Server already running");
@@ -62,6 +65,7 @@ public class LanServer {
         this.acceptThread.start();
     }
 
+    /** Stops accepting clients and closes all active connections. */
     public synchronized void stop() {
         running = false;
         if (serverSocket != null) {
@@ -84,18 +88,22 @@ public class LanServer {
         port = -1;
     }
 
+    /** Returns true when the server accept loop is active. */
     public boolean isRunning() {
         return running;
     }
 
+    /** Returns currently bound server port, or -1 when stopped. */
     public int port() {
         return port;
     }
 
+    /** Enables or disables automatic open-room announcements after room changes. */
     public void setAnnounceOpenRoom(boolean announceOpenRoom) {
         this.announceOpenRoom = announceOpenRoom;
     }
 
+    /** Returns unique IP addresses of currently connected authenticated clients. */
     public List<String> connectedUserIps() {
         Set<String> uniqueIps = new LinkedHashSet<>();
         for (ClientConnection connection : playerConnections.values()) {
@@ -104,6 +112,7 @@ public class LanServer {
         return new ArrayList<>(uniqueIps);
     }
 
+    /** Broadcasts current room announcement to all connected sockets. */
     public void broadcastRoomAnnouncement() {
         if (!running) {
             return;
@@ -114,6 +123,7 @@ public class LanServer {
         }
     }
 
+    /** Processes one client event, dispatches routed responses, and returns routed event map. */
     public Map<String, List<Event>> onClientEvent(String senderUsername, Event event) {
         Game.NetworkUpdate update = game.processNetworkEvent(senderUsername, event);
         Map<String, List<Event>> routed = update.eventsByUser();
