@@ -53,7 +53,7 @@ public class GameView extends BorderPane {
     private final Set<Integer> selectedHandIndexes;
     private final List<Card> handCards;
     private int selectedMeldIndex;
-    private State lastState;
+    private Meld[] displayedMelds;
 
     private Consumer<Void> onDrawPileClicked;
     private Consumer<Void> onDiscardPileClicked;
@@ -67,7 +67,7 @@ public class GameView extends BorderPane {
         this.selectedHandIndexes = new HashSet<>();
         this.handCards = new ArrayList<>();
         this.selectedMeldIndex = -1;
-        this.lastState = null;
+        this.displayedMelds = new Meld[0];
 
         headerLabel = new Label("Game");
         turnInfoLabel = new Label("Waiting for round start");
@@ -171,7 +171,7 @@ public class GameView extends BorderPane {
 
         addToMeldButton = new Button("Add Card To Selected Meld");
         addToMeldButton.setOnAction(event -> {
-            if (onAddToMeld == null || lastState == null) {
+            if (onAddToMeld == null) {
                 return;
             }
             List<Card> selectedCards = getSelectedCards();
@@ -242,7 +242,6 @@ public class GameView extends BorderPane {
 
     /** Refreshes all gameplay widgets from current state and local username context. */
     public void refreshFromState(State state, String localUsername) {
-        lastState = state;
         Integer currentPlayerId = state.currentPlayerId();
         Integer selfPlayerId = state.selfPlayerId();
 
@@ -281,7 +280,8 @@ public class GameView extends BorderPane {
         playersList.getItems().setAll(playerRows);
 
         Meld[] melds = state.getMelds();
-        refreshMeldRows(melds, state);
+        displayedMelds = melds;
+        refreshMeldRows(melds);
         if (selectedMeldIndex >= melds.length) {
             selectedMeldIndex = -1;
         }
@@ -313,10 +313,10 @@ public class GameView extends BorderPane {
         }
     }
 
-    private void refreshMeldRows(Meld[] melds, State state) {
+    private void refreshMeldRows(Meld[] melds) {
         meldRowsBox.getChildren().clear();
         for (int i = 0; i < melds.length; i++) {
-            meldRowsBox.getChildren().add(createMeldRow(i, melds[i], state));
+            meldRowsBox.getChildren().add(createMeldRow(i, melds[i]));
         }
         if (melds.length == 0) {
             Label empty = new Label("No melds yet");
@@ -325,7 +325,7 @@ public class GameView extends BorderPane {
         }
     }
 
-    private HBox createMeldRow(int meldIndex, Meld meld, State state) {
+    private HBox createMeldRow(int meldIndex, Meld meld) {
         HBox row = new HBox(6);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(6));
@@ -340,7 +340,7 @@ public class GameView extends BorderPane {
         List<Card> cards = meld.getCards();
         for (int cardIndex = 0; cardIndex < cards.size(); cardIndex++) {
             Card card = cards.get(cardIndex);
-            StackPane cardPane = createSelectableMeldCard(card, meldIndex, cardIndex, state);
+            StackPane cardPane = createSelectableMeldCard(card, meldIndex, cardIndex);
             row.getChildren().add(cardPane);
         }
 
@@ -348,7 +348,7 @@ public class GameView extends BorderPane {
         return row;
     }
 
-    private StackPane createSelectableMeldCard(Card card, int meldIndex, int cardIndex, State state) {
+    private StackPane createSelectableMeldCard(Card card, int meldIndex, int cardIndex) {
         Label text = new Label(card.toString());
         ImageView imageView = createCardGraphic(card, HAND_CARD_WIDTH);
 
@@ -359,7 +359,7 @@ public class GameView extends BorderPane {
 
         pane.setOnMouseClicked(event -> {
             selectMeld(meldIndex);
-            if (card.isJoker() && state != null) {
+            if (card.isJoker()) {
                 List<Card> selectedCards = getSelectedCards();
                 if (selectedCards.size() == 1) {
                     requestAddSelectedCardToMeld(meldIndex, selectedCards.get(0));
@@ -372,22 +372,13 @@ public class GameView extends BorderPane {
 
     private void selectMeld(int meldIndex) {
         selectedMeldIndex = meldIndex;
-        if (lastState != null) {
-            refreshMeldRows(lastState.getMelds(), lastState);
+        if (displayedMelds.length > 0) {
+            refreshMeldRows(displayedMelds);
         }
     }
 
     private void requestAddSelectedCardToMeld(int meldIndex, Card card) {
-        if (onAddToMeld == null || lastState == null) {
-            return;
-        }
-        Integer selfPlayerId = lastState.selfPlayerId();
-        if (selfPlayerId == null) {
-            return;
-        }
-
-        String reason = lastState.canAddToMeldReason(selfPlayerId, meldIndex, card);
-        if (reason != null) {
+        if (onAddToMeld == null) {
             return;
         }
         onAddToMeld.accept(meldIndex, card);

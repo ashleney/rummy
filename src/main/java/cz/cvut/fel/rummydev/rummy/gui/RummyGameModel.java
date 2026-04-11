@@ -299,8 +299,15 @@ public class RummyGameModel {
         if (client == null || !client.isConnected()) {
             return;
         }
-        Integer selfPlayerId = client.state().selfPlayerId();
+        State state = client.state();
+        Integer selfPlayerId = state.selfPlayerId();
         if (selfPlayerId == null) {
+            return;
+        }
+
+        String reason = state.canAddToMeldReason(selfPlayerId, meldId, selectedCard);
+        if (reason != null) {
+            log("Cannot add card to meld: " + reason);
             return;
         }
         client.addToMeld(selfPlayerId, meldId, selectedCard);
