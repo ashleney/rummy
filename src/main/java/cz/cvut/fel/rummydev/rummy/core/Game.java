@@ -18,7 +18,7 @@ public class Game {
     public record NetworkUpdate(Map<String, List<Event>> eventsByUser, boolean shouldRebroadcastRoom) {
     }
 
-    private List<User> roomPlayers;
+    private ArrayList<User> roomPlayers;
     private final int maxPlayers;
     private RoomSettings roomSettings;
     private boolean gameInProgress;
@@ -26,7 +26,7 @@ public class Game {
     private java.util.Set<String> readyPlayers;
 
     protected State state;
-    protected List<Event> log;
+    protected ArrayList<Event> log;
 
     /** Creates a server-side game controller for a room with the given max player count. */
     public Game(int maxPlayers) {
@@ -271,9 +271,9 @@ public class Game {
         return roomPlayers.size() >= maxPlayers;
     }
 
-    /** Returns a copy of players currently present in the room lobby. */
-    public List<User> getRoomPlayers() {
-        return new ArrayList<>(roomPlayers);
+    /** Returns players currently present in the room lobby. */
+    public ArrayList<User> getRoomPlayers() {
+        return roomPlayers;
     }
 
     /** Sets room settings used when starting the game. */
@@ -341,7 +341,7 @@ public class Game {
     }
 
     /** Returns processed game event log in insertion order. */
-    public List<Event> log() {
+    public ArrayList<Event> log() {
         return log;
     }
 

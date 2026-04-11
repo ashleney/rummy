@@ -26,8 +26,8 @@ class HandTest {
 
         hand.addCard(new Card(Suit.SPADES, Rank.KING));
 
-        assertEquals(2, hand.cards().size());
-        assertTrue(hand.cards().contains(new Card(Suit.SPADES, Rank.KING)));
+        assertEquals(2, hand.getCards().size());
+        assertTrue(hand.getCards().contains(new Card(Suit.SPADES, Rank.KING)));
     }
 
     @Test
@@ -44,7 +44,7 @@ class HandTest {
                 new Card(Suit.HEARTS, Rank.TWO),
                 new Card(Suit.DIAMONDS, Rank.TWO),
                 new Card(Suit.CLUBS, Rank.TWO),
-                new Card(Suit.SPADES, Rank.KING)), hand.cards());
+                new Card(Suit.SPADES, Rank.KING)), hand.getCards());
     }
 
     @Test
@@ -55,8 +55,8 @@ class HandTest {
 
         hand.removeCard(new Card(Suit.HEARTS, Rank.TWO));
 
-        assertEquals(1, hand.cards().size());
-        assertTrue(hand.cards().contains(new Card(Suit.CLUBS, Rank.THREE)));
+        assertEquals(1, hand.getCards().size());
+        assertTrue(hand.getCards().contains(new Card(Suit.CLUBS, Rank.THREE)));
     }
 
     @Test
@@ -81,8 +81,8 @@ class HandTest {
                 new Card(Suit.DIAMONDS, Rank.FIVE)));
 
         assertEquals(Meld.MeldType.RUN, meld.getMeldType());
-        assertEquals(1, hand.cards().size());
-        assertTrue(hand.cards().contains(new Card(Suit.CLUBS, Rank.KING)));
+        assertEquals(1, hand.getCards().size());
+        assertTrue(hand.getCards().contains(new Card(Suit.CLUBS, Rank.KING)));
     }
 
     @Test
@@ -110,7 +110,7 @@ class HandTest {
                 new Card(Suit.HEARTS, Rank.FIVE),
                 new Card(Suit.HEARTS, Rank.SIX))));
 
-        assertEquals(3, hand.cards().size());
+        assertEquals(3, hand.getCards().size());
     }
 
     @Test
@@ -121,9 +121,9 @@ class HandTest {
                 Card.createAssignedJoker(Suit.SPADES, Rank.ACE),
                 new Card(Suit.HEARTS, Rank.TEN)));
 
-        assertEquals(2, hand.cards().size());
-        assertTrue(hand.cards().contains(Card.createJoker()));
-        assertTrue(hand.cards().contains(new Card(Suit.HEARTS, Rank.TEN)));
+        assertEquals(2, hand.getCards().size());
+        assertTrue(hand.getCards().contains(Card.createJoker()));
+        assertTrue(hand.getCards().contains(new Card(Suit.HEARTS, Rank.TEN)));
     }
 
     @Test

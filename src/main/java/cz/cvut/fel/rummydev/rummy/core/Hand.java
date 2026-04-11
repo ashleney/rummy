@@ -1,7 +1,6 @@
 package cz.cvut.fel.rummydev.rummy.core;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Comparator;
 
@@ -41,9 +40,9 @@ public class Hand {
         }
     }
 
-    /** Returns an immutable view of the cards currently in hand. */
-    public List<Card> cards() {
-        return Collections.unmodifiableList(cards);
+    /** Returns cards currently in hand. */
+    public ArrayList<Card> getCards() {
+        return cards;
     }
 
     /** Returns all meld combinations that can be formed from this hand. */
@@ -68,14 +67,14 @@ public class Hand {
 
     /** Builds and removes a meld from hand cards or throws IllegalArgumentException when invalid. */
     public Meld showMeld(List<Card> cardsToShow) throws IllegalArgumentException {
-        List<Card> selectedCards = new ArrayList<>(cardsToShow);
-        List<Card> remainingCards = new ArrayList<>(cards);
+        ArrayList<Card> selectedCards = new ArrayList<>(cardsToShow);
+        ArrayList<Card> remainingCards = new ArrayList<>(cards);
         for (Card card : selectedCards) {
             if (!remainingCards.remove(card)) {
                 throw new IllegalArgumentException("Cannot show cards not present in hand");
             }
         }
-        Meld meld = Meld.createMeld(new ArrayList<>(selectedCards));
+        Meld meld = Meld.createMeld(selectedCards);
         cards.clear();
         cards.addAll(remainingCards);
         return meld;

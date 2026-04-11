@@ -47,19 +47,19 @@ public class OpenPlayer extends Player {
     @Override
     /** Returns the number of cards currently in hand. */
     public int cardCount() {
-        return this.hand.cards().size();
+        return this.hand.getCards().size();
     }
 
     @Override
     /** Returns current hand cards as an array snapshot. */
-    public Card[] cards() {
-        return this.hand.cards().toArray(new Card[0]);
+    public Card[] getCards() {
+        return this.hand.getCards().toArray(new Card[0]);
     }
 
     @Override
     /** Returns true when all requested cards are available in hand. */
     public boolean hasCards(Card[] cardsToUse) {
-        java.util.ArrayList<Card> available = new java.util.ArrayList<>(hand.cards());
+        java.util.ArrayList<Card> available = new java.util.ArrayList<>(hand.getCards());
         for (Card card : cardsToUse) {
             if (!available.remove(card)) {
                 return false;

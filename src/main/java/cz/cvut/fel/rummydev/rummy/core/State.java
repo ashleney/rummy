@@ -126,9 +126,9 @@ public class State {
     }
 
     /** Returns currently allowed actions for the specified player id. */
-    public List<PlayerAction> allowedActionsForPlayer(int playerId) {
+    public ArrayList<PlayerAction> allowedActionsForPlayer(int playerId) {
         if (!isValidPlayerId(playerId) || currentPlayerId == null || playerId != currentPlayerId) {
-            return List.of();
+            return new ArrayList<>();
         }
 
         ArrayList<PlayerAction> actions = new ArrayList<>();
@@ -141,7 +141,7 @@ public class State {
             if (settings.canDrawFromDiscardPile() && !discardPile.isEmpty()) {
                 actions.add(PlayerAction.DRAW_FROM_DISCARD);
             }
-            return List.copyOf(actions);
+            return actions;
         }
 
         if (player.cardCount() >= 3) {
@@ -154,21 +154,21 @@ public class State {
             actions.add(PlayerAction.DISCARD);
         }
 
-        return List.copyOf(actions);
+        return actions;
     }
 
     /** Returns currently allowed actions for the local player. */
-    public List<PlayerAction> allowedActionsForSelf() {
+    public ArrayList<PlayerAction> allowedActionsForSelf() {
         if (selfPlayerId == null || !isValidPlayerId(selfPlayerId)) {
-            return List.of();
+            return new ArrayList<>();
         }
         return allowedActionsForPlayer(selfPlayerId);
     }
 
     /** Returns currently allowed actions for the player whose turn it is. */
-    public List<PlayerAction> allowedActionsForCurrentPlayer() {
+    public ArrayList<PlayerAction> allowedActionsForCurrentPlayer() {
         if (currentPlayerId == null || !isValidPlayerId(currentPlayerId)) {
-            return List.of();
+            return new ArrayList<>();
         }
         return allowedActionsForPlayer(currentPlayerId);
     }
@@ -317,22 +317,22 @@ public class State {
         return roundStarted;
     }
 
-    /** Returns a snapshot copy of current players. */
-    public Player[] playersSnapshot() {
-        return players == null ? new Player[0] : Arrays.copyOf(players, players.length);
+    /** Returns current players. */
+    public Player[] getPlayers() {
+        return players == null ? new Player[0] : players;
     }
 
-    /** Returns a snapshot copy of current melds on table. */
-    public Meld[] meldsSnapshot() {
-        return melds == null ? new Meld[0] : Arrays.copyOf(melds, melds.length);
+    /** Returns current melds on table. */
+    public Meld[] getMelds() {
+        return melds == null ? new Meld[0] : melds;
     }
 
     /** Returns local player's visible cards or an empty array when unavailable. */
-    public Card[] selfCards() {
+    public Card[] getSelfCards() {
         if (players == null || selfPlayerId == null || !isValidPlayerId(selfPlayerId)) {
             return new Card[0];
         }
-        return players[selfPlayerId].cards();
+        return players[selfPlayerId].getCards();
     }
 
     /** Returns top discard card or null when discard pile is empty. */

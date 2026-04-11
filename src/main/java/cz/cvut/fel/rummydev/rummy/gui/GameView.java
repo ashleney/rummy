@@ -261,10 +261,10 @@ public class GameView extends BorderPane {
             discardPileButton.setText("Discard Pile\n" + topDiscard);
         }
 
-        updateHand(state.selfCards());
+        updateHand(state.getSelfCards());
 
         List<String> playerRows = new ArrayList<>();
-        Player[] players = state.playersSnapshot();
+        Player[] players = state.getPlayers();
         for (Player player : players) {
             boolean isTurn = currentPlayerId != null && currentPlayerId == player.playerId();
             String marker = isTurn ? " [TURN]" : "";
@@ -280,7 +280,7 @@ public class GameView extends BorderPane {
         }
         playersList.getItems().setAll(playerRows);
 
-        Meld[] melds = state.meldsSnapshot();
+        Meld[] melds = state.getMelds();
         refreshMeldRows(melds, state);
         if (selectedMeldIndex >= melds.length) {
             selectedMeldIndex = -1;
@@ -373,7 +373,7 @@ public class GameView extends BorderPane {
     private void selectMeld(int meldIndex) {
         selectedMeldIndex = meldIndex;
         if (lastState != null) {
-            refreshMeldRows(lastState.meldsSnapshot(), lastState);
+            refreshMeldRows(lastState.getMelds(), lastState);
         }
     }
 

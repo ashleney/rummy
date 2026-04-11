@@ -52,7 +52,7 @@ public class ClosedPlayer extends Player {
 
 	@Override
 	/** Returns an empty array because closed player cards are hidden. */
-	public Card[] cards() {
+	public Card[] getCards() {
 		return new Card[0];
 	}
 

@@ -1,7 +1,6 @@
 package cz.cvut.fel.rummydev.rummy.core.meld;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import cz.cvut.fel.rummydev.rummy.core.Card;
@@ -9,7 +8,7 @@ import cz.cvut.fel.rummydev.rummy.core.Card.Rank;
 import cz.cvut.fel.rummydev.rummy.core.Card.Suit;
 
 public abstract class Meld {
-    protected final List<Card> cards;
+    protected final ArrayList<Card> cards;
 
     protected Meld(List<Card> cards) {
         this.cards = new ArrayList<>(cards);
@@ -119,9 +118,9 @@ public abstract class Meld {
         throw new IllegalArgumentException("Meld does not contain a joker to replace");
     }
 
-    /** Returns an immutable view of cards contained in this meld. */
-    public List<Card> getCards() {
-        return Collections.unmodifiableList(cards);
+    /** Returns cards contained in this meld. */
+    public ArrayList<Card> getCards() {
+        return cards;
     }
 
     /** Returns the sum of card point values in this meld. */

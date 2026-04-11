@@ -36,8 +36,8 @@ public abstract class Player {
     public abstract void handleAddToMeld(Card card);
     /** Returns the current number of cards this player holds. */
     public abstract int cardCount();
-    /** Returns a snapshot of cards visible for this player representation. */
-    public abstract Card[] cards();
+    /** Returns cards visible for this player representation. */
+    public abstract Card[] getCards();
     /** Returns true when this player can provide all requested cards. */
     public abstract boolean hasCards(Card[] cardsToUse);
     /** Returns true when this player has already opened a hand this round. */

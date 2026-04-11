@@ -10,7 +10,6 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -191,9 +190,9 @@ public final class LanDiscoveryService {
         return MAPPER.readValue(json, Event.AnnounceRoom.class);
     }
 
-    private List<LanDiscoveredRoom> snapshotRooms() {
+    private ArrayList<LanDiscoveredRoom> snapshotRooms() {
         Map<String, LanDiscoveredRoom> copy = new LinkedHashMap<>(discoveredRoomsByKey);
-        List<LanDiscoveredRoom> rooms = new ArrayList<>(copy.values());
+        ArrayList<LanDiscoveredRoom> rooms = new ArrayList<>(copy.values());
         rooms.sort((left, right) -> {
             int byIp = left.hostIp().compareTo(right.hostIp());
             if (byIp != 0) {
@@ -201,6 +200,6 @@ public final class LanDiscoveryService {
             }
             return Integer.compare(left.port(), right.port());
         });
-        return Collections.unmodifiableList(rooms);
+        return rooms;
     }
 }
