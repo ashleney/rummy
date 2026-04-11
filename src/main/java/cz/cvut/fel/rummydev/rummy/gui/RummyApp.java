@@ -5,8 +5,6 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-import java.util.concurrent.ThreadLocalRandom;
-
 
 public class RummyApp extends Application {
     private Stage primaryStage;
@@ -24,13 +22,12 @@ public class RummyApp extends Application {
         primaryStage = stage;
         gameModel = new RummyGameModel();
 
-        homeView = new HomeView(gameModel.getDiscoveredServersObservable(), generateRandomUsername(), 
-                () -> {
-                    String username = homeView.ensuredUsername(RummyApp::generateRandomUsername);
-                    gameModel.createNewRoom(username);
-                });
+        homeView = new HomeView(gameModel.getDiscoveredServersObservable(), () -> {
+            String username = homeView.ensuredUsername();
+            gameModel.createNewRoom(username);
+        });
         homeView.setOnJoinRoom(room -> {
-            String username = homeView.ensuredUsername(RummyApp::generateRandomUsername);
+            String username = homeView.ensuredUsername();
             gameModel.joinDiscoveredRoom(room, username);
         });
 
@@ -97,11 +94,6 @@ public class RummyApp extends Application {
         gameView.setHeader("Game (" + username + ")");
         gameView.refreshFromState(state, username);
         Platform.runLater(primaryStage::sizeToScene);
-    }
-
-    private static String generateRandomUsername() {
-        int randomNumber = ThreadLocalRandom.current().nextInt(100000, 1000000);
-        return Integer.toString(randomNumber);
     }
 
     private void log(String message) {

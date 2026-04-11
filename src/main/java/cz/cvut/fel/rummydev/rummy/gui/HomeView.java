@@ -12,8 +12,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.util.function.Supplier;
 import java.util.function.Consumer;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class HomeView extends VBox {
     private final TextField usernameField;
@@ -23,11 +23,11 @@ public class HomeView extends VBox {
     private Consumer<LanDiscoveredRoom> onJoinRoom;
 
     /** Creates the home screen with username input, create button, and discovered-room list. */
-    public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
+    public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, Runnable onCreateRoom) {
         super(10);
 
         Label usernameLabel = new Label("Username");
-        usernameField = new TextField(initialUsername);
+        usernameField = new TextField(generateRandomUsername());
 
         createRoomButton = new Button("Create New Room");
         createRoomButton.setOnAction(event -> onCreateRoom.run());
@@ -52,16 +52,16 @@ public class HomeView extends VBox {
     }
 
     /** Returns trimmed username, generating and storing one when field is empty. */
-    public String ensuredUsername(Supplier<String> usernameGenerator) {
+    public String ensuredUsername() {
         String typed = username();
         if (typed == null) {
-            String generated = usernameGenerator.get();
+            String generated = generateRandomUsername();
             setUsername(generated);
             return generated;
         }
         String trimmed = typed.trim();
         if (trimmed.isEmpty()) {
-            String generated = usernameGenerator.get();
+            String generated = generateRandomUsername();
             setUsername(generated);
             return generated;
         }
@@ -105,5 +105,10 @@ public class HomeView extends VBox {
             roomLabel.setText(item.hostIp() + ":" + item.port() + " (" + item.playerCount() + "/" + item.maxPlayers() + ")");
             setGraphic(container);
         }
+    }
+
+    private static String generateRandomUsername() {
+        int randomNumber = ThreadLocalRandom.current().nextInt(100000, 1000000);
+        return Integer.toString(randomNumber);
     }
 }
