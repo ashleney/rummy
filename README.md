@@ -23,11 +23,13 @@ The application presents the user with different views based on its current stat
 ### Home
 
 ![](./images/home.png)
+
 When launching the game, a list of the currently available LAN game rooms will be displayed. Players may freely create or join LAN rooms.
 
 ### Room
 
 ![](./images/room.png)
+
 After joining a LAN game room, players will be able to see other players present in the room and the currently selected ruleset. 
 The host of the game may freely change the selected rule variation.
 Once all players confirm they are ready, the game will start. 
@@ -35,6 +37,7 @@ Once all players confirm they are ready, the game will start.
 ### Game
 
 ![](./images/gamestart.png)
+
 Once in the game, players can draw, discard and create melds based on the ruleset. Text chat is also available.
 
 To draw a card, a player needs to select either the draw or discard pile while at the start of their turn.
@@ -48,6 +51,7 @@ To end their turn, players must discard one of their cards. If they have no card
 ## Technical Details
 
 ![](./images/classdiagram.png)
+
 Image last updated: 2026-04-11 @ b5c963
 
 The project is separated into the packages `core`, `gui` and `net`. It depends on `javafx`, `jetbrains.annotations` and `jackson`.
