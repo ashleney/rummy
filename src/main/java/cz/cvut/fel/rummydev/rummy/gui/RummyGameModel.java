@@ -286,18 +286,27 @@ public class RummyGameModel {
         client.discard(selfPlayerId, card);
     }
 
-    /** Sends meld action built from selected cards when selection is valid. */
-    public void meldCards(List<Card> selectedCards) {
+    /** Sends one meld action containing all selected meld groups when selection is valid. */
+    public void meldCards(List<List<Card>> selectedGroups) {
         LanClient client = localClient;
-        if (client == null || !client.isConnected() || selectedCards.size() < 3) {
+        if (client == null || !client.isConnected() || selectedGroups == null || selectedGroups.isEmpty()) {
             return;
         }
         Integer selfPlayerId = client.state().selfPlayerId();
         if (selfPlayerId == null) {
             return;
         }
-        Card[] group = selectedCards.toArray(new Card[0]);
-        client.meld(selfPlayerId, new Card[][] { group });
+
+        Card[][] meldGroups = new Card[selectedGroups.size()][];
+        for (int i = 0; i < selectedGroups.size(); i++) {
+            List<Card> group = selectedGroups.get(i);
+            if (group == null || group.size() < 3) {
+                return;
+            }
+            meldGroups[i] = group.toArray(new Card[0]);
+        }
+
+        client.meld(selfPlayerId, meldGroups);
     }
 
     /** Sends add-to-meld action for current local player. */

@@ -40,7 +40,7 @@ public class RummyApp extends Application {
         gameView.setOnDrawPileClicked(unused -> gameModel.drawFromDeck());
         gameView.setOnDiscardPileClicked(unused -> gameModel.drawFromDiscard());
         gameView.setOnDiscardSelected(card -> gameModel.discardCard(card));
-        gameView.setOnMeldSelected(cards -> gameModel.meldCards(cards));
+        gameView.setOnMeldSelected(groups -> gameModel.meldCards(groups));
         gameView.setOnAddToMeld((meldId, card) -> gameModel.addToMeld(meldId, card));
         gameView.setOnChatSend(message -> gameModel.sendChat(message));
         gameView.bindChatMessages(gameModel.getChatMessagesObservable());
