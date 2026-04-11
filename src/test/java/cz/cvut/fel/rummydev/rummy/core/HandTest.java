@@ -31,6 +31,23 @@ class HandTest {
     }
 
     @Test
+    void handCardsAreSortedByRankThenSuit() {
+        Hand hand = new Hand(cards(
+                new Card(Suit.SPADES, Rank.KING),
+                new Card(Suit.HEARTS, Rank.TWO),
+                new Card(Suit.CLUBS, Rank.TWO),
+                new Card(Suit.DIAMONDS, Rank.TWO),
+                new Card(Suit.HEARTS, Rank.ACE)));
+
+        assertEquals(List.of(
+                new Card(Suit.HEARTS, Rank.ACE),
+                new Card(Suit.HEARTS, Rank.TWO),
+                new Card(Suit.DIAMONDS, Rank.TWO),
+                new Card(Suit.CLUBS, Rank.TWO),
+                new Card(Suit.SPADES, Rank.KING)), hand.cards());
+    }
+
+    @Test
     void removeCardRemovesExistingCard() {
         Hand hand = new Hand(cards(
                 new Card(Suit.HEARTS, Rank.TWO),

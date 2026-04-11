@@ -28,7 +28,7 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
         SCALA_40, ITALIAN_RAMINO, RUMINO, GIN_RUMMY, INDIAN_RUMMY, KALOOKI, CHINCHON, CONQUIAN
     }
 
-    public static RoomSettings forVariant(RummyVariant variant, int roundCount, int seed) {
+    public static RoomSettings forVariant(RummyVariant variant, int roundCount, @Nullable Integer seed) {
         return switch (variant) {
         // https://www.rummyrulebook.com/pages/scala-quaranta/
         case SCALA_40 -> new RoomSettings(roundCount, 2, 4, 13, seed, true, false, true, 40, false, 0, 0, true);
@@ -47,6 +47,10 @@ public record RoomSettings(int roundCount, int deckCount, int jokerCount, int ca
         // https://en.wikipedia.org/wiki/Conquian
         case CONQUIAN -> new RoomSettings(roundCount, 1, 0, 10, seed, false, false, false, 0, false, 0, 0, false);
         };
+    }
+
+    public static RoomSettings forVariant(RummyVariant variant, int roundCount, int seed) {
+        return forVariant(variant, roundCount, Integer.valueOf(seed));
     }
 
     public RoomSettings hideSeed() {

@@ -182,6 +182,9 @@ public class LanServer {
     private void sendEvent(ClientConnection connection, Event event) {
         try {
             String json = LanJsonProtocol.writeEvent(event);
+            String recipient = connection.username != null ? connection.username : "UNKNOWN";
+            System.out.println("[LanServer] SENT to " + recipient + ": " + json);
+
             synchronized (connection.writer) {
                 connection.writer.write(json);
                 connection.writer.newLine();

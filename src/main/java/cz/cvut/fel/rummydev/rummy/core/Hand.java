@@ -3,12 +3,18 @@ package cz.cvut.fel.rummydev.rummy.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Comparator;
 
 import cz.cvut.fel.rummydev.rummy.core.meld.Meld;
 import cz.cvut.fel.rummydev.rummy.core.meld.MeldCandidates;
 
 public class Hand {
     protected final ArrayList<Card> cards;
+
+        private static final Comparator<Card> CARD_ORDER = Comparator
+            .comparing((Card card) -> card.rank(), Comparator.nullsLast(Comparator.comparingInt(rank -> rank.value)))
+            .thenComparing(card -> card.suit(), Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(card -> card.isJoker() ? 1 : 0);
 
     public Hand() {
         this.cards = new ArrayList<>();
@@ -17,10 +23,12 @@ public class Hand {
     public Hand(List<Card> cards) {
         this.cards = new ArrayList<>();
         this.cards.addAll(cards);
+        sortCards();
     }
 
     public void addCard(Card card) {
         cards.add(card);
+        sortCards();
     }
 
     public void removeCard(Card card) {
@@ -71,5 +79,10 @@ public class Hand {
                 cards.add(card);
             }
         }
+        sortCards();
+    }
+
+    private void sortCards() {
+        cards.sort(CARD_ORDER);
     }
 }

@@ -68,6 +68,82 @@ class StateTest {
         assertEquals(2, state.players[1].cardCount());
     }
 
+        @Test
+        void serverStateConsumesInitialDrawFromDeck() {
+        User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+        State state = new State(null);
+            RoomSettings settings = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 42);
+            state.processEvent(new Event.Start(users, settings));
+
+            Deck expectedDeck = new Deck(settings.deckCount(), settings.jokerCount(), settings.seed());
+            Card[][] initialDraw = new Card[][] {
+                {
+                    expectedDeck.draw(),
+                    expectedDeck.draw()
+                },
+                {
+                    expectedDeck.draw(),
+                    expectedDeck.draw()
+                }
+            };
+
+            int deckSizeBeforeStartRound = state.deck.size();
+            long aceOfHeartsBefore = state.deck.cards.stream().filter(card -> card.equals(initialDraw[0][0])).count();
+            long twoOfClubsBefore = state.deck.cards.stream().filter(card -> card.equals(initialDraw[0][1])).count();
+            long threeOfSpadesBefore = state.deck.cards.stream().filter(card -> card.equals(initialDraw[1][0])).count();
+            long fourOfDiamondsBefore = state.deck.cards.stream().filter(card -> card.equals(initialDraw[1][1])).count();
+
+        state.processEvent(new Event.StartRound(initialDraw, 0));
+
+        assertEquals(deckSizeBeforeStartRound - 4, state.deck.size());
+            assertEquals(aceOfHeartsBefore - 1, state.deck.cards.stream().filter(card -> card.equals(initialDraw[0][0])).count());
+            assertEquals(twoOfClubsBefore - 1, state.deck.cards.stream().filter(card -> card.equals(initialDraw[0][1])).count());
+            assertEquals(threeOfSpadesBefore - 1, state.deck.cards.stream().filter(card -> card.equals(initialDraw[1][0])).count());
+            assertEquals(fourOfDiamondsBefore - 1, state.deck.cards.stream().filter(card -> card.equals(initialDraw[1][1])).count());
+        }
+
+            @Test
+            void addToMeldReplacesJokerWhenAllowed() {
+            User[] users = new User[] { user("A", "192.168.0.10"), user("B", "192.168.0.20") };
+            State state = new State("A");
+            state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 42)));
+
+            Card[][] initialDraw = new Card[][] {
+                {
+                    new Card(Card.Suit.HEARTS, Card.Rank.QUEEN),
+                    new Card(Card.Suit.DIAMONDS, Card.Rank.QUEEN),
+                    Card.createJoker(),
+                    new Card(Card.Suit.CLUBS, Card.Rank.QUEEN),
+                    new Card(Card.Suit.SPADES, Card.Rank.TWO)
+                },
+                {
+                    new Card(Card.Suit.SPADES, Card.Rank.THREE),
+                    new Card(Card.Suit.DIAMONDS, Card.Rank.FOUR),
+                    new Card(Card.Suit.CLUBS, Card.Rank.FIVE),
+                    new Card(Card.Suit.SPADES, Card.Rank.SIX),
+                    new Card(Card.Suit.HEARTS, Card.Rank.SEVEN)
+                }
+            };
+
+            state.processEvent(new Event.StartRound(initialDraw, 0));
+            state.processEvent(new Event.Draw(0, new Card(Card.Suit.HEARTS, Card.Rank.ACE)));
+            state.processEvent(new Event.Meld(0, new Card[][] {
+                {
+                    new Card(Card.Suit.HEARTS, Card.Rank.QUEEN),
+                    new Card(Card.Suit.DIAMONDS, Card.Rank.QUEEN),
+                    Card.createJoker()
+                }
+            }));
+
+            int handCountBefore = state.players[0].cardCount();
+            state.processEvent(new Event.AddToMeld(0, 0, new Card(Card.Suit.CLUBS, Card.Rank.QUEEN)));
+
+            assertEquals(handCountBefore, state.players[0].cardCount());
+            assertTrue(state.players[0].hasCards(new Card[] { Card.createJoker() }));
+            assertTrue(state.melds[0].getCards().contains(new Card(Card.Suit.CLUBS, Card.Rank.QUEEN)));
+            assertFalse(state.melds[0].getCards().stream().anyMatch(Card::isJoker));
+            }
+
     @Test
     void isValidEventDoesNotMutateStateOnInvalidEvent() {
         State state = startedRoundState();

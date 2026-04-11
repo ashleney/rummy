@@ -1,6 +1,9 @@
 package cz.cvut.fel.rummydev.rummy.gui;
 
+import cz.cvut.fel.rummydev.rummy.core.Event;
 import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
+import cz.cvut.fel.rummydev.rummy.core.User;
+import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -15,6 +18,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public class RoomView extends VBox {
@@ -27,6 +33,7 @@ public class RoomView extends VBox {
     private final ComboBox<RoomSettings.RummyVariant> presetComboBox;
     private final Button applyPresetButton;
     private final Button applyRulesButton;
+    private final Button readyButton;
 
     private final TextField roundCountField;
     private final TextField deckCountField;
@@ -42,16 +49,18 @@ public class RoomView extends VBox {
     private final TextField requiredPureSequencesField;
     private final CheckBox mustDiscardToWinField;
 
+    private final ObservableList<String> displayPlayers = FXCollections.observableArrayList();
     private Consumer<RoomSettings.RummyVariant> onApplyPreset;
     private Consumer<RoomSettings> onApplyRules;
+    private Runnable onReady;
 
-    public RoomView(ObservableList<String> roomPlayers) {
+    public RoomView() {
         super(12);
 
         roomHeaderLabel = new Label("Room UI");
 
         Label listLabel = new Label("Present players");
-        playersList = new ListView<>(roomPlayers);
+        playersList = new ListView<>(displayPlayers);
         playersList.setFixedCellSize(26);
         playersList.setPrefHeight(320);
         playersList.setMinHeight(260);
@@ -112,13 +121,21 @@ public class RoomView extends VBox {
             }
         });
 
+        readyButton = new Button("Ready");
+        readyButton.setOnAction(event -> {
+            readyButton.setDisable(true);
+            if (onReady != null) {
+                onReady.run();
+            }
+        });
+
             rulesPane = new VBox(8,
                 rulesLabel,
                 currentPresetLabel,
                 selectPresetLabel,
                 presetRow,
                 form,
-                applyRulesButton
+                new HBox(8, applyRulesButton, readyButton)
             );
             rulesPane.setAlignment(Pos.TOP_LEFT);
             VBox.setVgrow(form, Priority.ALWAYS);
@@ -143,6 +160,10 @@ public class RoomView extends VBox {
 
     public void setOnApplyRules(Consumer<RoomSettings> onApplyRules) {
         this.onApplyRules = onApplyRules;
+    }
+
+    public void setOnReady(Runnable onReady) {
+        this.onReady = onReady;
     }
 
     public void setHeader(String header) {
@@ -207,6 +228,59 @@ public class RoomView extends VBox {
         minInitialMeldPointsField.setFocusTraversable(editable);
         requiredSequencesField.setFocusTraversable(editable);
         requiredPureSequencesField.setFocusTraversable(editable);
+
+    }
+
+    public void renderRoom(Event.AnnounceRoom room, String endpoint, String currentUsername, RummyGameModel gameModel) {
+        if (room == null) {
+            displayPlayers.clear();
+            setHeader("Room UI");
+            setCurrentPresetText("Current preset: Custom");
+            setRuleControlsEditable(false);
+            readyButton.setVisible(true);
+            readyButton.setManaged(true);
+            readyButton.setDisable(true);
+            return;
+        }
+
+        List<String> rows = new ArrayList<>();
+        User[] players = room.players();
+        for (int i = 0; i < players.length; i++) {
+            User user = players[i];
+            String hostMarker = i == 0 ? " [HOST]" : "";
+            String readyMarker = gameModel != null && gameModel.isPlayerReady(user.username()) ? " [READY]" : "";
+            rows.add(user.username() + " (" + user.ipAddress() + ")" + hostMarker + readyMarker);
+        }
+        displayPlayers.setAll(rows);
+
+        RoomSettings settings = room.settings();
+        Optional<RoomSettings.RummyVariant> preset = settings == null ? Optional.empty() : settings.matchingPresetVariation();
+        String presetText = preset.map(RoomSettings::variationDisplayName).orElse("Custom");
+        setCurrentPresetText("Current preset: " + presetText);
+        populateFromSettings(settings);
+
+        boolean host = players.length > 0
+                && currentUsername != null
+                && currentUsername.equals(players[0].username());
+        setRuleControlsEditable(host);
+
+        // Ready button for all players
+        boolean canStart = players.length >= 2;
+        readyButton.setVisible(true);
+        readyButton.setManaged(true);
+        if (!canStart) {
+            readyButton.setDisable(true);
+            readyButton.setText("Ready (waiting for " + (2 - players.length) + " more)");
+        } else {
+            readyButton.setDisable(false);
+            readyButton.setText("Ready");
+        }
+
+        if (endpoint == null || endpoint.isBlank()) {
+            setHeader("Room UI");
+        } else {
+            setHeader("Room UI (" + endpoint + ")");
+        }
     }
 
     public void populateFromSettings(RoomSettings settings) {

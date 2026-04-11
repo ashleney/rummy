@@ -66,7 +66,7 @@ public abstract class Meld {
         }
 
         cards.set(cardIdx, Card.createJoker()); // restore original joker
-        throw new IllegalArgumentException("Cannot create meld with jokers.");
+        throw new IllegalArgumentException("Cards do not form a valid meld (no valid joker assignment)");
     }
 
     private static Meld tryCreateMeld(List<Card> cards) throws IllegalArgumentException {
@@ -89,6 +89,29 @@ public abstract class Meld {
             cards.remove(cards.size() - 1);
             throw new IllegalArgumentException("Adding card would form an invalid meld");
         }
+    }
+
+    public boolean hasJoker() {
+        for (Card card : cards) {
+            if (card.isJoker()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void replaceFirstJoker(Card replacement) {
+        for (int i = 0; i < cards.size(); i++) {
+            if (cards.get(i).isJoker()) {
+                Card previous = cards.set(i, replacement);
+                if (!validate()) {
+                    cards.set(i, previous);
+                    throw new IllegalArgumentException("Replacing joker would form an invalid meld");
+                }
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Meld does not contain a joker to replace");
     }
 
     public List<Card> getCards() {

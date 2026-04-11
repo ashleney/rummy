@@ -6,7 +6,10 @@ import cz.cvut.fel.rummydev.rummy.core.player.OpenPlayer;
 import cz.cvut.fel.rummydev.rummy.core.player.Player;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import org.jetbrains.annotations.Nullable;
 
 public class State {
@@ -28,11 +31,13 @@ public class State {
     boolean currentPlayerHasDrawnThisTurn;
     boolean roundStarted;
     Meld[] melds;
+    Set<String> readyPlayers;
 
     public State(@Nullable String selfUsername) {
         this.selfUsername = selfUsername;
         this.currentPlayerHasDrawnThisTurn = false;
         this.roundStarted = false;
+        this.readyPlayers = new HashSet<>();
     }
 
     public boolean playerWon(int playerId) {
@@ -43,30 +48,76 @@ public class State {
         return deck.isEmpty();
     }
 
+    public @Nullable String invalidReason(Event abstractEvent) {
+        if (currentPlayerId == null) {
+            return "Round not started";
+        }
+        return switch (abstractEvent) {
+        case Event.AnnounceRoom _ -> "Server-only event type";
+        case Event.JoinRoom _ -> "Server-only event type";
+        case Event.RemovePlayer _ -> "Server-only event type";
+        case Event.EditSettings _ -> "Server-only event type";
+        case Event.AnnounceReady _ -> "Server-only event type";
+        case Event.Start _ -> "Server-only event type";
+        case Event.StartRound _ -> "Server-only event type";
+        case Event.Draw event -> {
+            if (event.card() != null) {
+                yield "Draw request must not include a concrete card";
+            }
+            if (event.playerId() != currentPlayerId) {
+                yield "It is not player " + event.playerId() + " turn";
+            }
+            if (currentPlayerHasDrawnThisTurn) {
+                yield "Player has already drawn this turn";
+            }
+            yield null;
+        }
+        case Event.DrawFromDiscard event -> {
+            if (event.playerId() != currentPlayerId) {
+                yield "It is not player " + event.playerId() + " turn";
+            }
+            if (currentPlayerHasDrawnThisTurn) {
+                yield "Player has already drawn this turn";
+            }
+            if (!settings.canDrawFromDiscardPile()) {
+                yield "Drawing from discard pile is disabled by settings";
+            }
+            if (discardPile.isEmpty()) {
+                yield "Discard pile is empty";
+            }
+            yield null;
+        }
+        case Event.Discard event -> {
+            if (event.playerId() != currentPlayerId) {
+                yield "It is not player " + event.playerId() + " turn";
+            }
+            if (!currentPlayerHasDrawnThisTurn) {
+                yield "Player must draw before discarding";
+            }
+            if (!isValidPlayerId(event.playerId())) {
+                yield "Invalid player id: " + event.playerId();
+            }
+            if (players[event.playerId()].cardCount() <= 0) {
+                yield "Player has no cards to discard";
+            }
+            if (!players[event.playerId()].hasCards(new Card[] { event.card() })) {
+                yield "Cannot discard a card that is not in hand";
+            }
+            yield null;
+        }
+        case Event.Meld event -> canMeldReason(event.playerId(), event.melds());
+        case Event.AddToMeld event -> canAddToMeldReasonInternal(event.playerId(), event.meldId(), event.card());
+        case Event.ChatMessage _ -> "Chat messages are handled by server routing";
+        case Event.EndRound _ -> "Server-only event type";
+        case Event.End _ -> "Server-only event type";
+        case Event.InvalidEventRejected _ -> "Server-only event type";
+        };
+    }
+
     /// Is this event valid *when sent by the client*.
     /// Clients should always send valid events, this should only be checked server-side.
     public boolean isValidEvent(Event abstractEvent) {
-        if (currentPlayerId == null) {
-            return false;
-        }
-        return switch (abstractEvent) {
-        case Event.AnnounceRoom _ -> false;
-        case Event.JoinRoom _ -> false;
-        case Event.RemovePlayer _ -> false;
-        case Event.EditSettings _ -> false;
-        case Event.AnnounceReady _ -> false;
-        case Event.Start _ -> false;
-        case Event.StartRound _ -> false;
-        case Event.Draw event -> event.card() == null && event.playerId() == currentPlayerId && !currentPlayerHasDrawnThisTurn;
-        case Event.DrawFromDiscard event -> event.playerId() == currentPlayerId && !currentPlayerHasDrawnThisTurn && settings.canDrawFromDiscardPile()
-                && !discardPile.isEmpty();
-        case Event.Discard event -> event.playerId() == currentPlayerId && currentPlayerHasDrawnThisTurn && players[event.playerId()].cardCount() > 0 && players[event.playerId()].hasCards(new Card[] { event.card() });
-        case Event.Meld event -> canMeld(event.playerId(), event.melds());
-        case Event.AddToMeld event -> canAddToMeld(event.playerId(), event.meldId(), event.card());
-        case Event.EndRound _ -> false;
-        case Event.End _ -> false;
-        case Event.InvalidEventRejected _ -> false;
-        };
+        return invalidReason(abstractEvent) == null;
     }
 
     public List<PlayerAction> allowedActionsForPlayer(int playerId) {
@@ -121,7 +172,13 @@ public class State {
         case Event.JoinRoom _ -> {}
         case Event.RemovePlayer _ -> {}
         case Event.EditSettings _ -> {}
-        case Event.AnnounceReady _ -> {}
+        case Event.AnnounceReady event -> {
+            if (event.ready()) {
+                readyPlayers.add(event.username());
+            } else {
+                readyPlayers.remove(event.username());
+            }
+        }
         case Event.Start event -> {
             players = new Player[event.users().length];
             settings = event.settings();
@@ -139,7 +196,7 @@ public class State {
                 }
             }
             if (settings.seed() == null) {
-                deck = Deck.createHiddenDeck(settings.deckCount(), settings.jokerCount());
+                deck = new Deck(settings.deckCount(), settings.jokerCount(), ThreadLocalRandom.current().nextInt());
             } else {
                 deck = new Deck(settings.deckCount(), settings.jokerCount(), settings.seed());
             }
@@ -148,9 +205,25 @@ public class State {
             currentPlayerId = event.dealerId();
             currentPlayerHasDrawnThisTurn = false;
             roundStarted = true;
+            if (selfUsername == null && deck != null) {
+                for (Card[] initialDraw : event.initialDraw()) {
+                    for (Card card : initialDraw) {
+                        if (card != null) {
+                            deck.removeCard(card);
+                        }
+                    }
+                }
+            }
             for (int playerId = 0; playerId < players.length; playerId++) {
                 Card[] initialDraw = event.initialDraw()[playerId];
-                players[playerId].handleInitialDraw(initialDraw);
+                if (players[playerId] instanceof ClosedPlayer
+                        && initialDraw.length == 0
+                        && settings != null) {
+                    // Opponents may receive censored draws; initialize their hidden count from settings.
+                    players[playerId].handleInitialDraw(new Card[settings.cardsPerPlayer()]);
+                } else {
+                    players[playerId].handleInitialDraw(initialDraw);
+                }
             }
         }
         case Event.Draw event -> {
@@ -187,8 +260,25 @@ public class State {
             }
         }
         case Event.AddToMeld event -> {
-            players[event.playerId()].handleAddToMeld(event.card());
-            melds[event.meldId()].addCard(event.card());
+            Meld targetMeld = melds[event.meldId()];
+            boolean replacedJoker = false;
+            if (settings.canReuseJoker() && targetMeld.hasJoker()) {
+                try {
+                    targetMeld.replaceFirstJoker(event.card());
+                    players[event.playerId()].handleAddToMeld(event.card());
+                    players[event.playerId()].handleDraw(Card.createJoker());
+                    replacedJoker = true;
+                } catch (IllegalArgumentException ignored) {
+                    // Fall back to regular add-to-meld below.
+                }
+            }
+            if (!replacedJoker) {
+                players[event.playerId()].handleAddToMeld(event.card());
+                targetMeld.addCard(event.card());
+            }
+        }
+        case Event.ChatMessage _ -> {
+            // Chat does not mutate core game state.
         }
         case Event.EndRound _ -> {
             roundStarted = false;
@@ -203,63 +293,149 @@ public class State {
         return modifiedEvent;
     }
 
+    public @Nullable Integer selfPlayerId() {
+        return selfPlayerId;
+    }
+
+    public @Nullable Integer currentPlayerId() {
+        return currentPlayerId;
+    }
+
+    public boolean roundStarted() {
+        return roundStarted;
+    }
+
+    public Player[] playersSnapshot() {
+        return players == null ? new Player[0] : Arrays.copyOf(players, players.length);
+    }
+
+    public Meld[] meldsSnapshot() {
+        return melds == null ? new Meld[0] : Arrays.copyOf(melds, melds.length);
+    }
+
+    public Card[] selfCards() {
+        if (players == null || selfPlayerId == null || !isValidPlayerId(selfPlayerId)) {
+            return new Card[0];
+        }
+        return players[selfPlayerId].cards();
+    }
+
+    public @Nullable Card topDiscardOrNull() {
+        if (discardPile == null || discardPile.isEmpty()) {
+            return null;
+        }
+        return discardPile.topCard();
+    }
+
+    public boolean isPlayerReady(String username) {
+        return readyPlayers.contains(username);
+    }
+
+    public @Nullable String canAddToMeldReason(int playerId, int meldId, Card card) {
+        return canAddToMeldReasonInternal(playerId, meldId, card);
+    }
+
     private boolean isValidPlayerId(int playerId) {
         return playerId >= 0 && playerId < players.length;
     }
 
-    private boolean canMeld(int playerId, Card[][] meldGroups) {
-        if (meldGroups.length == 0 || currentPlayerId == null || playerId != currentPlayerId || !currentPlayerHasDrawnThisTurn) {
-            return false;
+    private @Nullable String canMeldReason(int playerId, Card[][] meldGroups) {
+        if (currentPlayerId == null) {
+            return "Round not started";
+        }
+        if (meldGroups == null || meldGroups.length == 0) {
+            return "Meld must contain at least one group";
+        }
+        if (!isValidPlayerId(playerId)) {
+            return "Invalid player id: " + playerId;
+        }
+        if (playerId != currentPlayerId) {
+            return "It is not player " + playerId + " turn";
+        }
+        if (!currentPlayerHasDrawnThisTurn) {
+            return "Player must draw before melding";
         }
 
         Card[] allCards = new Event.Meld(playerId, meldGroups).flattenedCards();
-        if (allCards.length < 3 || !players[playerId].hasCards(allCards)) {
-            return false;
+        if (allCards.length < 3) {
+            return "Meld must use at least 3 cards";
+        }
+        if (!players[playerId].hasCards(allCards)) {
+            return "Player does not own all cards used in meld";
         }
         if (settings.mustDiscardToWin() && players[playerId].cardCount() - allCards.length < 1) {
-            return false;
+            return "Must keep at least one card to discard";
         }
 
         int totalPoints = 0;
-        try {
-            for (Card[] meldCards : meldGroups) {
-                if (meldCards == null || meldCards.length < 3) {
-                    return false;
-                }
+        for (int i = 0; i < meldGroups.length; i++) {
+            Card[] meldCards = meldGroups[i];
+            if (meldCards == null || meldCards.length < 3) {
+                return "Meld group " + i + " must contain at least 3 cards";
+            }
+            try {
                 Meld created = Meld.createMeld(new ArrayList<>(List.of(meldCards)));
                 totalPoints += created.points();
+            } catch (IllegalArgumentException e) {
+                return "Meld group " + i + " invalid: " + e.getMessage();
             }
-        } catch (IllegalArgumentException e) {
-            return false;
         }
 
         if (!players[playerId].hasOpenedHand() && totalPoints < settings.minInitialMeldPoints()) {
-            return false;
+            return "Initial meld points too low: " + totalPoints + " < " + settings.minInitialMeldPoints();
         }
-        return true;
+        return null;
     }
 
-    private boolean canAddToMeld(int playerId, int meldId, Card card) {
-        if (currentPlayerId == null || playerId != currentPlayerId || !currentPlayerHasDrawnThisTurn) {
-            return false;
+    private @Nullable String canAddToMeldReasonInternal(int playerId, int meldId, Card card) {
+        if (currentPlayerId == null) {
+            return "Round not started";
+        }
+        if (!isValidPlayerId(playerId)) {
+            return "Invalid player id: " + playerId;
+        }
+        if (playerId != currentPlayerId) {
+            return "It is not player " + playerId + " turn";
+        }
+        if (!currentPlayerHasDrawnThisTurn) {
+            return "Player must draw before adding to meld";
         }
         if (!players[playerId].hasCards(new Card[] { card })) {
-            return false;
+            return "Player does not own card used for add-to-meld";
         }
         if (meldId < 0 || meldId >= melds.length || melds[meldId] == null) {
-            return false;
+            return "Invalid meld id: " + meldId;
         }
+
+        ArrayList<Card> replacementCandidate = new ArrayList<>(melds[meldId].getCards());
+        int firstJokerIndex = -1;
+        for (int i = 0; i < replacementCandidate.size(); i++) {
+            if (replacementCandidate.get(i).isJoker()) {
+                firstJokerIndex = i;
+                break;
+            }
+        }
+        if (settings.canReuseJoker() && firstJokerIndex >= 0) {
+            replacementCandidate.set(firstJokerIndex, card);
+            try {
+                Meld.createMeld(replacementCandidate);
+                return null;
+            } catch (IllegalArgumentException ignored) {
+                // Try normal add validation below.
+            }
+        }
+
         if (settings.mustDiscardToWin() && players[playerId].cardCount() <= 1) {
-            return false;
+            return "Must keep at least one card to discard";
         }
 
         ArrayList<Card> candidateCards = new ArrayList<>(melds[meldId].getCards());
         candidateCards.add(card);
         try {
             Meld.createMeld(candidateCards);
-            return true;
+            return null;
         } catch (IllegalArgumentException e) {
-            return false;
+            return "Cannot add card to meld: " + e.getMessage();
         }
     }
 

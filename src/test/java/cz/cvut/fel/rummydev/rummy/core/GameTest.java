@@ -71,6 +71,12 @@ class GameTest {
         assertTrue(startEvents.containsKey("PlayerB"));
         assertTrue(startEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.Start));
         assertTrue(startEvents.get("PlayerA").stream().anyMatch(e -> e instanceof Event.StartRound));
+        Event.Start startForPlayerA = assertInstanceOf(Event.Start.class,
+            startEvents.get("PlayerA").stream().filter(e -> e instanceof Event.Start).findFirst().orElseThrow());
+        Event.Start startForPlayerB = assertInstanceOf(Event.Start.class,
+            startEvents.get("PlayerB").stream().filter(e -> e instanceof Event.Start).findFirst().orElseThrow());
+        assertNull(startForPlayerA.settings().seed());
+        assertNull(startForPlayerB.settings().seed());
         assertTrue(game.log().stream().anyMatch(e -> e instanceof Event.Start));
         assertTrue(game.log().stream().anyMatch(e -> e instanceof Event.StartRound));
     }

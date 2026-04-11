@@ -12,6 +12,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.util.function.Supplier;
 import java.util.function.Consumer;
 
 public class HomeView extends VBox {
@@ -45,6 +46,22 @@ public class HomeView extends VBox {
 
     public void setUsername(String username) {
         usernameField.setText(username);
+    }
+
+    public String ensuredUsername(Supplier<String> usernameGenerator) {
+        String typed = username();
+        if (typed == null) {
+            String generated = usernameGenerator.get();
+            setUsername(generated);
+            return generated;
+        }
+        String trimmed = typed.trim();
+        if (trimmed.isEmpty()) {
+            String generated = usernameGenerator.get();
+            setUsername(generated);
+            return generated;
+        }
+        return trimmed;
     }
 
     public void setCreateRoomEnabled(boolean enabled) {

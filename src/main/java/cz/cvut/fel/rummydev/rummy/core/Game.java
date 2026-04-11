@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -61,6 +62,8 @@ public class Game {
                 events = announceReady(senderUsername);
                 shouldRebroadcastRoom = hasRoomAnnouncement(events);
             }
+        } else if (event instanceof Event.ChatMessage chatMessage) {
+            events = processChatMessage(senderUsername, chatMessage);
         } else {
             events = processClientEvent(senderUsername, event);
         }
@@ -80,9 +83,40 @@ public class Game {
 
     private static Map<String, List<Event>> invalidFor(String username, String reason) {
         Map<String, List<Event>> events = new HashMap<>();
-        events.put(username, new ArrayList<>());
-        events.get(username).add(new Event.InvalidEventRejected(reason));
+        addForUser(events, username, new Event.InvalidEventRejected(reason));
+        addForUser(events, username, new Event.ChatMessage("SYSTEM", reason, true));
         return events;
+    }
+
+    private Map<String, List<Event>> processChatMessage(String senderUsername, Event.ChatMessage chatMessage) {
+        if (!senderUsername.equals(chatMessage.senderUsername())) {
+            return invalidFor(senderUsername, "Chat sender does not match authenticated user");
+        }
+        if (chatMessage.system()) {
+            return invalidFor(senderUsername, "Clients cannot send system chat messages");
+        }
+        String trimmed = chatMessage.message() == null ? "" : chatMessage.message().trim();
+        if (trimmed.isEmpty()) {
+            return invalidFor(senderUsername, "Chat message cannot be empty");
+        }
+        if (trimmed.length() > 500) {
+            return invalidFor(senderUsername, "Chat message too long (max 500 characters)");
+        }
+
+        Map<String, List<Event>> events = new HashMap<>();
+        Event.ChatMessage outgoing = new Event.ChatMessage(senderUsername, trimmed, false);
+        addForAllRoomPlayers(events, outgoing);
+        return events;
+    }
+
+    private static void addForUser(Map<String, List<Event>> events, String username, Event event) {
+        events.computeIfAbsent(username, ignored -> new ArrayList<>()).add(event);
+    }
+
+    private void addForAllRoomPlayers(Map<String, List<Event>> events, Event event) {
+        for (User player : roomPlayers) {
+            addForUser(events, player.username(), event);
+        }
     }
 
     private static boolean hasRoomAnnouncement(Map<String, List<Event>> eventsByUser) {
@@ -108,14 +142,12 @@ public class Game {
         
         if (gameInProgress) {
             // Cannot join mid-game
-            events.put(user.username(), new ArrayList<>());
-            events.get(user.username()).add(new Event.InvalidEventRejected("Game already in progress"));
+            addForUser(events, user.username(), new Event.InvalidEventRejected("Game already in progress"));
             return events;
         }
         
         if (isFull()) {
-            events.put(user.username(), new ArrayList<>());
-            events.get(user.username()).add(new Event.InvalidEventRejected("Room is full"));
+            addForUser(events, user.username(), new Event.InvalidEventRejected("Room is full"));
             return events;
         }
         
@@ -133,10 +165,7 @@ public class Game {
         
         // Announce updated room to all players (including new one)
         Event.AnnounceRoom announceEvent = getRoomState();
-        for (User p : roomPlayers) {
-            events.putIfAbsent(p.username(), new ArrayList<>());
-            events.get(p.username()).add(announceEvent);
-        }
+        addForAllRoomPlayers(events, announceEvent);
         
         return events;
     }
@@ -147,15 +176,13 @@ public class Game {
         
         if (gameInProgress) {
             // Cannot leave mid-game (could add forfeit logic here)
-            events.put(username, new ArrayList<>());
-            events.get(username).add(new Event.InvalidEventRejected("Cannot leave mid-game"));
+            addForUser(events, username, new Event.InvalidEventRejected("Cannot leave mid-game"));
             return events;
         }
 
         // Check permissions: only the player themselves or room owner can remove
         if (!requesterUsername.equals(username) && !requesterUsername.equals(roomOwnerUsername)) {
-            events.put(requesterUsername, new ArrayList<>());
-            events.get(requesterUsername).add(new Event.InvalidEventRejected("Only player or room owner can remove"));
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Only player or room owner can remove"));
             return events;
         }
         
@@ -169,10 +196,7 @@ public class Game {
         
         // Announce updated room to all remaining players
         Event.AnnounceRoom announceEvent = getRoomState();
-        for (User p : roomPlayers) {
-            events.putIfAbsent(p.username(), new ArrayList<>());
-            events.get(p.username()).add(announceEvent);
-        }
+        addForAllRoomPlayers(events, announceEvent);
         
         return events;
     }
@@ -182,15 +206,13 @@ public class Game {
         Map<String, List<Event>> events = new HashMap<>();
 
         if (gameInProgress) {
-            events.put(requesterUsername, new ArrayList<>());
-            events.get(requesterUsername).add(new Event.InvalidEventRejected("Cannot edit settings during game"));
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Cannot edit settings during game"));
             return events;
         }
 
         // Check permissions: only room owner can edit settings
         if (!requesterUsername.equals(roomOwnerUsername)) {
-            events.put(requesterUsername, new ArrayList<>());
-            events.get(requesterUsername).add(new Event.InvalidEventRejected("Only room owner can edit settings"));
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Only room owner can edit settings"));
             return events;
         }
 
@@ -200,10 +222,7 @@ public class Game {
 
         // Announce updated room to all players
         Event.AnnounceRoom announceEvent = getRoomState();
-        for (User p : roomPlayers) {
-            events.putIfAbsent(p.username(), new ArrayList<>());
-            events.get(p.username()).add(announceEvent);
-        }
+        addForAllRoomPlayers(events, announceEvent);
 
         return events;
     }
@@ -213,29 +232,25 @@ public class Game {
         Map<String, List<Event>> events = new HashMap<>();
 
         if (gameInProgress) {
-            events.put(username, new ArrayList<>());
-            events.get(username).add(new Event.InvalidEventRejected("Game already in progress"));
+            addForUser(events, username, new Event.InvalidEventRejected("Game already in progress"));
             return events;
         }
 
         if (roomSettings == null) {
-            events.put(username, new ArrayList<>());
-            events.get(username).add(new Event.InvalidEventRejected("Settings not configured"));
+            addForUser(events, username, new Event.InvalidEventRejected("Settings not configured"));
             return events;
         }
 
         readyPlayers.add(username);
 
         // Broadcast ready status to all
-        for (User p : roomPlayers) {
-            events.putIfAbsent(p.username(), new ArrayList<>());
-            events.get(p.username()).add(new Event.AnnounceReady(username));
-        }
+        addForAllRoomPlayers(events, new Event.AnnounceReady(username, true));
 
         // Check if all players are ready
         if (readyPlayers.size() == roomPlayers.size() && roomPlayers.size() >= 2) {
             // Auto-start game
-            Deck deck = new Deck(roomSettings.deckCount(), roomSettings.jokerCount(), roomSettings.seed() != null ? roomSettings.seed() : 0);
+            int effectiveSeed = roomSettings.seed() != null ? roomSettings.seed() : ThreadLocalRandom.current().nextInt();
+            Deck deck = new Deck(roomSettings.deckCount(), roomSettings.jokerCount(), effectiveSeed);
             Map<String, List<Event>> startEvents = startGame(roomSettings, deck);
             // Merge start events into current events map
             for (Map.Entry<String, List<Event>> entry : startEvents.entrySet()) {
@@ -284,9 +299,10 @@ public class Game {
         state.processEvent(startEvent);
         
         // Send Start event to all players
-        for (User user : users) {
+        for (int playerId = 0; playerId < users.length; playerId++) {
+            User user = users[playerId];
             events.putIfAbsent(user.username(), new ArrayList<>());
-            events.get(user.username()).add(startEvent);
+            events.get(user.username()).add(Event.anonymize(startEvent, playerId));
         }
         
         // Create initial draw for each player
@@ -301,6 +317,7 @@ public class Game {
         for (Player player : state.players) {
             String username = player.user().username();
             events.get(username).add(Event.anonymize(startRoundEvent, player.playerId()));
+            events.get(username).add(new Event.ChatMessage("SYSTEM", "Round started.", true));
         }
         
         return events;
@@ -343,22 +360,33 @@ public class Game {
         }
         
         if (!gameInProgress || state.players == null) {
-            events.put(username, new ArrayList<>());
-            events.get(username).add(new Event.InvalidEventRejected("Game not in progress"));
+            addForUser(events, username, new Event.InvalidEventRejected("Game not in progress"));
             return events;
         }
         
         // Initialize events map for all players
         for (Player player : state.players) {
-            events.putIfAbsent(player.user().username(), new ArrayList<>());
+            events.computeIfAbsent(player.user().username(), ignored -> new ArrayList<>());
         }
 
-        if (!state.isValidEvent(abstractEvent)) {
-            events.get(username).add(new Event.InvalidEventRejected("Invalid event"));
+        String invalidReason = state.invalidReason(abstractEvent);
+        if (invalidReason != null) {
+            events.get(username).add(new Event.InvalidEventRejected(invalidReason));
+            events.get(username).add(new Event.ChatMessage("SYSTEM", invalidReason, true));
             return events;
         }
 
-        Event modifiedEvent = state.processEvent(abstractEvent);
+        Event modifiedEvent;
+        try {
+            modifiedEvent = state.processEvent(abstractEvent);
+        } catch (RuntimeException e) {
+            String reason = e.getMessage() == null
+                    ? "Event processing failed: " + e.getClass().getSimpleName()
+                    : e.getMessage();
+            events.get(username).add(new Event.InvalidEventRejected(reason));
+            events.get(username).add(new Event.ChatMessage("SYSTEM", reason, true));
+            return events;
+        }
         log.add(modifiedEvent);
         
         // Send anonymized event to all players
@@ -369,10 +397,11 @@ public class Game {
         // Check for round end
         for (Player p : state.players) {
             if (state.playerWon(p.playerId())) {
-                Event endRoundEvent = new Event.EndRound(String.format("Player %d won", p.playerId()));
+                Event.EndRound endRoundEvent = new Event.EndRound(String.format("Player %d won", p.playerId()));
                 log.add(endRoundEvent);
                 for (Player player : state.players) {
                     events.get(player.user().username()).add(endRoundEvent);
+                    events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Round ended: " + endRoundEvent.reason(), true));
                 }
                 gameInProgress = false;
                 break;
@@ -380,10 +409,11 @@ public class Game {
         }
 
         if (state.deckEmpty()) {
-            Event endRoundEvent = new Event.EndRound("Deck exhausted");
+            Event.EndRound endRoundEvent = new Event.EndRound("Deck exhausted");
             log.add(endRoundEvent);
             for (Player player : state.players) {
                 events.get(player.user().username()).add(endRoundEvent);
+                events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Round ended: " + endRoundEvent.reason(), true));
             }
             gameInProgress = false;
         }

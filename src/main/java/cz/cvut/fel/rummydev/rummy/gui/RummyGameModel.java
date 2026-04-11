@@ -1,0 +1,480 @@
+package cz.cvut.fel.rummydev.rummy.gui;
+
+import cz.cvut.fel.rummydev.rummy.core.Card;
+import cz.cvut.fel.rummydev.rummy.core.Event;
+import cz.cvut.fel.rummydev.rummy.core.Game;
+import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
+import cz.cvut.fel.rummydev.rummy.core.State;
+import cz.cvut.fel.rummydev.rummy.core.User;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import cz.cvut.fel.rummydev.rummy.net.LanAddressResolver;
+import cz.cvut.fel.rummydev.rummy.net.LanClient;
+import cz.cvut.fel.rummydev.rummy.net.LanDiscoveredRoom;
+import cz.cvut.fel.rummydev.rummy.net.LanDiscoveryService;
+import cz.cvut.fel.rummydev.rummy.net.LanServer;
+import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+
+import java.io.IOException;
+import java.net.BindException;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/**
+ * Centralized GUI model that manages all application state and coordinates
+ * between the network layer (LanClient/LanServer) and the presentation layer (Views).
+ * Uses composition with core and net classes, providing a single source of truth for GUI state.
+ */
+public class RummyGameModel {
+    private static final int BASE_PORT = 23174;
+    private static final int MAX_PORT = 65535;
+
+    private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "rummy-network");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private final LanDiscoveryService discoveryService = new LanDiscoveryService();
+    private volatile LanServer localServer;
+    private volatile LanClient localClient;
+
+    // Observable properties exposed to views
+    private final ObservableList<LanDiscoveredRoom> discoveredServers = FXCollections.observableArrayList();
+    private final ObservableList<String> chatMessages = FXCollections.observableArrayList();
+    private final StringProperty currentRoomEndpoint = new SimpleStringProperty("");
+    private final ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoom = new SimpleObjectProperty<>();
+    private final ObjectProperty<State> currentState = new SimpleObjectProperty<>();
+
+    // Event listeners
+    private Consumer<String> onLog;
+    private Consumer<String> onErrorLog;
+
+    public RummyGameModel() {
+    }
+
+    // ======================== Observable Properties ========================
+
+    public ObservableList<LanDiscoveredRoom> getDiscoveredServersObservable() {
+        return discoveredServers;
+    }
+
+    public ObservableList<String> getChatMessagesObservable() {
+        return chatMessages;
+    }
+
+    public StringProperty currentRoomEndpointProperty() {
+        return currentRoomEndpoint;
+    }
+
+    public ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoomProperty() {
+        return lastAnnouncedRoom;
+    }
+
+    public ObjectProperty<State> currentStateProperty() {
+        return currentState;
+    }
+
+    // ======================== Lifecycle & Initialization ========================
+
+    public void startDiscovery() {
+        discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
+    }
+
+    public void stop() {
+        if (localClient != null) {
+            localClient.disconnect();
+            localClient = null;
+        }
+        if (localServer != null) {
+            localServer.stop();
+            localServer = null;
+        }
+        discoveryService.stop();
+        networkExecutor.shutdownNow();
+    }
+
+    // ======================== Room Management ========================
+
+    public void createNewRoom(String username) {
+        if (localServer != null && localServer.isRunning()) {
+            log("Server is already running on port " + localServer.port());
+            return;
+        }
+
+        log("Starting local room server...");
+
+        networkExecutor.submit(() -> {
+            LanServer server = null;
+            LanClient client = null;
+            try {
+                Platform.runLater(chatMessages::clear);
+                server = startServerOnAvailablePort(BASE_PORT);
+                discoveryService.startBroadcasting(server::port, server.game()::getRoomState);
+                client = connectAndJoinLocalRoom(server.port(), username);
+                
+                // Apply default settings immediately
+                RoomSettings defaultSettings = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
+                client.editSettings(defaultSettings);
+                
+                localServer = server;
+                localClient = client;
+                final int boundPort = server.port();
+                Platform.runLater(() -> {
+                    currentRoomEndpoint.set("hosting on port " + boundPort);
+                    log("Local room server started on port " + boundPort);
+                    updateRoomUi();
+                });
+            } catch (RuntimeException | IOException exception) {
+                if (client != null) {
+                    client.disconnect();
+                }
+                if (server != null) {
+                    server.stop();
+                }
+                final String errorSummary = summarizeException("Failed to start local room server", exception);
+                Platform.runLater(() -> errorLog(errorSummary));
+            }
+        });
+    }
+
+    public void joinDiscoveredRoom(LanDiscoveredRoom discoveredServer, String username) {
+        if (localClient != null && localClient.isConnected()) {
+            log("Already connected to a room. Restart the app to join another room.");
+            return;
+        }
+        if (localServer != null && localServer.isRunning()) {
+            log("Already hosting a room. Restart the app to join another room.");
+            return;
+        }
+
+        log("Joining room at " + discoveredServer.hostIp() + ":" + discoveredServer.port() + "...");
+
+        networkExecutor.submit(() -> {
+            LanClient client = null;
+            try {
+                Platform.runLater(chatMessages::clear);
+                client = new LanClient(username, new State(username));
+                client.setOnEventReceived(this::handleEventReceived);
+                client.connect(discoveredServer.hostIp(), discoveredServer.port());
+                client.joinRoom(new User(username, client.localIpAddress()));
+                localClient = client;
+
+                Platform.runLater(() -> {
+                    currentRoomEndpoint.set("joined " + discoveredServer.hostIp() + ":" + discoveredServer.port());
+                    updateRoomUi();
+                });
+            } catch (RuntimeException | IOException exception) {
+                if (client != null) {
+                    client.disconnect();
+                }
+                final String errorSummary = summarizeException("Failed to join room", exception);
+                Platform.runLater(() -> errorLog(errorSummary));
+            }
+        });
+    }
+
+    // ======================== Room Settings & Rules ========================
+
+    public void applyPreset(RoomSettings.RummyVariant variant) {
+        LanClient client = localClient;
+        Event.AnnounceRoom room = lastAnnouncedRoom.get();
+        if (client == null || !client.isConnected() || room == null) {
+            log("Cannot apply preset right now.");
+            return;
+        }
+        if (!isCurrentUserHost()) {
+            log("Only host can change rules.");
+            return;
+        }
+
+        RoomSettings settings = RoomSettings.forVariant(variant, 1, null);
+        client.editSettings(settings);
+        log("Requested preset change to " + RoomSettings.variationDisplayName(variant));
+    }
+
+    public void applyRules(RoomSettings settings) {
+        LanClient client = localClient;
+        Event.AnnounceRoom room = lastAnnouncedRoom.get();
+        if (client == null || !client.isConnected() || room == null) {
+            log("Cannot apply rules right now.");
+            return;
+        }
+        if (!isCurrentUserHost()) {
+            log("Only host can change rules.");
+            return;
+        }
+
+        client.editSettings(settings);
+        log("Requested custom rule update");
+    }
+
+    // ======================== Game Actions ========================
+
+    public void requestStartGame() {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            log("Cannot start game right now.");
+            return;
+        }
+        client.announceReady();
+    }
+
+    public void drawFromDeck() {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        Integer selfPlayerId = client.state().selfPlayerId();
+        if (selfPlayerId == null) {
+            return;
+        }
+        client.draw(selfPlayerId);
+    }
+
+    public void drawFromDiscard() {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        Integer selfPlayerId = client.state().selfPlayerId();
+        if (selfPlayerId == null) {
+            return;
+        }
+        client.drawFromDiscard(selfPlayerId);
+    }
+
+    public void discardCard(Card card) {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        Integer selfPlayerId = client.state().selfPlayerId();
+        if (selfPlayerId == null) {
+            return;
+        }
+        client.discard(selfPlayerId, card);
+    }
+
+    public void meldCards(List<Card> selectedCards) {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected() || selectedCards.size() < 3) {
+            return;
+        }
+        Integer selfPlayerId = client.state().selfPlayerId();
+        if (selfPlayerId == null) {
+            return;
+        }
+        Card[] group = selectedCards.toArray(new Card[0]);
+        client.meld(selfPlayerId, new Card[][] { group });
+    }
+
+    public void addToMeld(int meldId, Card selectedCard) {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        Integer selfPlayerId = client.state().selfPlayerId();
+        if (selfPlayerId == null) {
+            return;
+        }
+        client.addToMeld(selfPlayerId, meldId, selectedCard);
+    }
+
+    public void sendChat(String message) {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        String trimmed = message == null ? "" : message.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        client.sendChatMessage(trimmed);
+    }
+
+    // ======================== State Queries ========================
+
+    public String getCurrentUsername() {
+        LanClient client = localClient;
+        return client == null ? null : client.username();
+    }
+
+    public State getState() {
+        LanClient client = localClient;
+        return client == null ? null : client.state();
+    }
+
+    public boolean isCurrentUserHost() {
+        Event.AnnounceRoom room = lastAnnouncedRoom.get();
+        if (room == null || room.players() == null || room.players().length == 0) {
+            return false;
+        }
+        String currentUsername = getCurrentUsername();
+        String firstPlayerUsername = room.players()[0].username();
+        return currentUsername != null && currentUsername.equals(firstPlayerUsername);
+    }
+
+    public boolean isPlayerReady(String username) {
+        State state = getState();
+        return state != null && state.isPlayerReady(username);
+    }
+
+    public boolean isConnected() {
+        LanClient client = localClient;
+        return client != null && client.isConnected();
+    }
+
+    // ======================== Event Handling ========================
+
+    private void handleEventReceived(Event event) {
+        // Log raw event
+        logEvent("RECEIVED", event);
+
+        if (event instanceof Event.AnnounceRoom announceRoom) {
+            Platform.runLater(() -> {
+                lastAnnouncedRoom.set(announceRoom);
+                updateRoomUi();
+            });
+            return;
+        }
+
+        if (event instanceof Event.AnnounceReady) {
+            Platform.runLater(() -> {
+                LanClient client = localClient;
+                if (client != null) {
+                    refreshStateProperty(client.state());
+                }
+            });
+            return;
+        }
+
+        if (event instanceof Event.Start || event instanceof Event.StartRound || event instanceof Event.Draw
+                || event instanceof Event.DrawFromDiscard || event instanceof Event.Discard || event instanceof Event.Meld
+                || event instanceof Event.AddToMeld || event instanceof Event.EndRound || event instanceof Event.End) {
+            Platform.runLater(() -> {
+                LanClient client = localClient;
+                if (client != null) {
+                    State newState = client.state();
+                    log("Setting state from " + event.getClass().getSimpleName() + " - roundStarted=" + newState.roundStarted());
+                    refreshStateProperty(newState);
+                }
+            });
+        }
+
+        if (event instanceof Event.ChatMessage chatMessage) {
+            Platform.runLater(() -> {
+                String prefix = chatMessage.system() ? "[SYSTEM] " : "[" + chatMessage.senderUsername() + "] ";
+                chatMessages.add(prefix + chatMessage.message());
+            });
+            return;
+        }
+
+        if (event instanceof Event.InvalidEventRejected rejected) {
+            log("Server rejected event: " + rejected.reason());
+        }
+    }
+
+    private void updateRoomUi() {
+        Event.AnnounceRoom room = lastAnnouncedRoom.get();
+        if (room == null) {
+            return;
+        }
+    }
+
+    private void refreshStateProperty(State state) {
+        // State is mutable and reused by LanClient; force property change notifications for listeners.
+        currentState.set(null);
+        currentState.set(state);
+    }
+
+    // ======================== Logging ========================
+
+    public void setOnLog(Consumer<String> listener) {
+        this.onLog = listener;
+    }
+
+    public void setOnErrorLog(Consumer<String> listener) {
+        this.onErrorLog = listener;
+    }
+
+    private void log(String message) {
+        System.out.println("[RummyGameModel] " + message);
+        if (onLog != null) {
+            onLog.accept(message);
+        }
+    }
+
+    private void errorLog(String message) {
+        System.err.println("[RummyGameModel] " + message);
+        if (onErrorLog != null) {
+            onErrorLog.accept(message);
+        }
+    }
+
+    private void logEvent(String direction, Event event) {
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            String json = mapper.writeValueAsString(event);
+            log(direction + ": " + json);
+        } catch (Exception e) {
+            String eventType = event.getClass().getSimpleName();
+            log(eventType + " " + direction + " (JSON serialization failed)");
+        }
+    }
+
+    // ======================== Private Helpers ========================
+
+    private LanServer startServerOnAvailablePort(int startPort) throws IOException {
+        for (int port = startPort; port <= MAX_PORT; port++) {
+            LanServer candidate = new LanServer(new Game(4));
+            try {
+                candidate.start(port);
+                return candidate;
+            } catch (BindException ignored) {
+                // Try next port.
+            } catch (IOException ioException) {
+                if (candidate.isRunning()) {
+                    candidate.stop();
+                }
+                throw ioException;
+            }
+        }
+        throw new IOException("No available port found from " + startPort + " to " + MAX_PORT);
+    }
+
+    private LanClient connectAndJoinLocalRoom(int serverPort, String username) throws IOException {
+        LanClient client = new LanClient(username, new State(username));
+        client.setOnEventReceived(this::handleEventReceived);
+        client.connect(LanAddressResolver.preferredLocalHostAddress(), serverPort);
+        client.joinRoom(new User(username, client.localIpAddress()));
+        return client;
+    }
+
+    private String summarizeException(String prefix, Throwable throwable) {
+        Throwable root = throwable;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+
+        String message = throwable.getMessage() == null ? "(no message)" : throwable.getMessage();
+        String rootMessage = root.getMessage() == null ? "(no message)" : root.getMessage();
+
+        return prefix
+                + ": "
+                + throwable.getClass().getSimpleName()
+                + " - "
+                + message
+                + " | root: "
+                + root.getClass().getSimpleName()
+                + " - "
+                + rootMessage;
+    }
+}

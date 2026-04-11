@@ -51,4 +51,8 @@ public class Deck {
         }
         return cards.remove(cards.size() - 1);
     }
+
+    public boolean removeCard(Card card) {
+        return cards.remove(card);
+    }
 }

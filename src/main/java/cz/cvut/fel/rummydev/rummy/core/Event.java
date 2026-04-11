@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
     @JsonSubTypes.Type(value = Event.Discard.class, name = "Discard"),
     @JsonSubTypes.Type(value = Event.Meld.class, name = "Meld"),
     @JsonSubTypes.Type(value = Event.AddToMeld.class, name = "AddToMeld"),
+    @JsonSubTypes.Type(value = Event.ChatMessage.class, name = "ChatMessage"),
     @JsonSubTypes.Type(value = Event.EndRound.class, name = "EndRound"),
     @JsonSubTypes.Type(value = Event.End.class, name = "End"),
     @JsonSubTypes.Type(value = Event.InvalidEventRejected.class, name = "InvalidEventRejected")
@@ -34,7 +35,7 @@ public sealed interface Event {
     /// Room owner requested to edit room settings, sent by client. Only the room owner can send this.
     record EditSettings(RoomSettings settings) implements Event {}
     /// Player announced they are ready to start, sent by client.
-    record AnnounceReady(String username) implements Event {}
+    record AnnounceReady(String username, boolean ready) implements Event {}
 
     /// Game started, sent by server.
     /// settings.seed will be null for all clients
@@ -63,6 +64,8 @@ public sealed interface Event {
     }
     /// Player added a card to a meld, sent by client.
     record AddToMeld(int playerId, int meldId, Card card) implements Event {}
+    /// Chat message from a player or system notice from server.
+    record ChatMessage(String senderUsername, String message, boolean system) implements Event {}
     /// Round ended with a victory or exhaustive draw, sent by server.
     record EndRound(String reason) implements Event {}
     /// Game ended after the last round, sent by server.
@@ -84,6 +87,7 @@ public sealed interface Event {
                 yield new StartRound(initialDraw, event.dealerId());
             }
             case Draw event -> event.playerId() == playerId ? event : new Draw(event.playerId(), null);
+            case ChatMessage event -> event;
             default -> abstractEvent;
         };
     }

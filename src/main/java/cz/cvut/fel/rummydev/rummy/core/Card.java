@@ -1,13 +1,14 @@
 package cz.cvut.fel.rummydev.rummy.core;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.jetbrains.annotations.NotNull;
 
 public record Card(Suit suit, Rank rank, boolean isJoker) {
     public enum Suit {
-        HEARTS("♥"),
-        DIAMONDS("♦"),
-        CLUBS("♣"),
-        SPADES("♠");
+        HEARTS("H"),
+        DIAMONDS("D"),
+        CLUBS("C"),
+        SPADES("S");
 
         public final String symbol;
 
@@ -26,7 +27,7 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         SEVEN("7", 7),
         EIGHT("8", 8),
         NINE("9", 9),
-        TEN("10", 10),
+        TEN("T", 10),
         JACK("J", 11),
         QUEEN("Q", 12),
         KING("K", 13);
@@ -56,10 +57,12 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         return new Card(newSuit, newRank, true);
     }
 
+    @JsonIgnore
     public boolean isDefaultJoker() {
         return isJoker && (suit == null || rank == null);
     }
 
+    @JsonIgnore
     public boolean isUnknown() {
         return suit == null || rank == null;
     }
@@ -77,8 +80,20 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         }
     }
 
+    @JsonIgnore
     public int getValue() {
         return rank != null ? rank.value : 0;
+    }
+
+    @JsonIgnore
+    public String imageFileName() {
+        if (isDefaultJoker()) {
+            return "JK.png";
+        }
+        if (isUnknown()) {
+            return "BACK.png";
+        }
+        return rank.symbol + suit.symbol.toUpperCase() + ".png";
     }
 
     public static int cardToInt(Card card) {

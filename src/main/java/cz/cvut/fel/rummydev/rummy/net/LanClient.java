@@ -85,6 +85,7 @@ public class LanClient {
         }
         try {
             String json = LanJsonProtocol.writeClientMessage(username, event);
+            System.out.println("[LanClient] SENT: " + json);
             activeWriter.write(json);
             activeWriter.newLine();
             activeWriter.flush();
@@ -110,7 +111,8 @@ public class LanClient {
     }
 
     public void announceReady() {
-        send(new Event.AnnounceReady(username));
+        Event event = new Event.AnnounceReady(username, true);
+        send(event);
     }
 
     public String localIpAddress() {
@@ -139,6 +141,10 @@ public class LanClient {
 
     public void addToMeld(int playerId, int meldId, Card card) {
         send(new Event.AddToMeld(playerId, meldId, card));
+    }
+
+    public void sendChatMessage(String message) {
+        send(new Event.ChatMessage(username, message, false));
     }
 
     public Event receive(Event event) {

@@ -9,6 +9,7 @@ module cz.cvut.fel.rummydev.rummy_semproj {
     
     exports cz.cvut.fel.rummydev.rummy.core;
     exports cz.cvut.fel.rummydev.rummy.core.meld;
+    exports cz.cvut.fel.rummydev.rummy.core.player;
     exports cz.cvut.fel.rummydev.rummy.gui;
     exports cz.cvut.fel.rummydev.rummy.net;
 
