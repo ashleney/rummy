@@ -166,17 +166,12 @@ public class LanClient {
         send(new Event.ChatMessage(username, message, false));
     }
 
-    /** Applies an incoming event to local state and returns the processed event. */
-    public Event receive(Event event) {
-        return state.processEvent(event);
-    }
-
     private void receiveLoop() {
         try {
             String line;
             while (connected && reader != null && (line = reader.readLine()) != null) {
                 Event event = LanJsonProtocol.readEvent(line);
-                Event processed = receive(event);
+                Event processed = state.processEvent(event);;
                 Consumer<Event> callback = onEventReceived;
                 if (callback != null) {
                     callback.accept(processed);

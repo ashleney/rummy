@@ -24,21 +24,6 @@ public class Deck {
         Collections.shuffle(cards, new Random(seed));
     }
 
-    /** Creates a hidden deck containing only unknown cards for client-side visibility limits. */
-    public static Deck createHiddenDeck(int deckCount, int jokerCount) {
-        Deck deck = new Deck(0, 0, 0);
-        deck.cards = new ArrayList<Card>(deckCount * 52 + jokerCount);
-        for (int i = 0; i < deckCount; i++) {
-            for (int j = 0; j < 52; j++) {
-                deck.cards.add(Card.createUnknown());
-            }
-        }
-        for (int i = 0; i < jokerCount; i++) {
-            deck.cards.add(Card.createUnknown());
-        }
-        return deck;
-    }
-
     /** Returns true when no cards remain in the deck. */
     public boolean isEmpty() {
         return cards.isEmpty();

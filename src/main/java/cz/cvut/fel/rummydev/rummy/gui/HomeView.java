@@ -13,21 +13,22 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.function.Consumer;
-import java.util.concurrent.ThreadLocalRandom;
 
 public class HomeView extends VBox {
     private final TextField usernameField;
+    private final String initialUsername;
     private final Button createRoomButton;
     private final ListView<LanDiscoveredRoom> discoveredListView;
 
     private Consumer<LanDiscoveredRoom> onJoinRoom;
 
     /** Creates the home screen with username input, create button, and discovered-room list. */
-    public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, Runnable onCreateRoom) {
+    public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
         super(10);
+        this.initialUsername = initialUsername;
 
         Label usernameLabel = new Label("Username");
-        usernameField = new TextField(generateRandomUsername());
+        usernameField = new TextField(initialUsername);
 
         createRoomButton = new Button("Create New Room");
         createRoomButton.setOnAction(event -> onCreateRoom.run());
@@ -51,26 +52,17 @@ public class HomeView extends VBox {
         usernameField.setText(username);
     }
 
-    /** Returns trimmed username, generating and storing one when field is empty. */
+    /** Returns trimmed username, or the current field contents when empty. */
     public String ensuredUsername() {
         String typed = username();
         if (typed == null) {
-            String generated = generateRandomUsername();
-            setUsername(generated);
-            return generated;
+            return initialUsername;
         }
         String trimmed = typed.trim();
         if (trimmed.isEmpty()) {
-            String generated = generateRandomUsername();
-            setUsername(generated);
-            return generated;
+            return initialUsername;
         }
         return trimmed;
-    }
-
-    /** Enables or disables the create-room button. */
-    public void setCreateRoomEnabled(boolean enabled) {
-        createRoomButton.setDisable(!enabled);
     }
 
     /** Sets callback invoked when user clicks Join on a discovered room. */
@@ -107,8 +99,4 @@ public class HomeView extends VBox {
         }
     }
 
-    private static String generateRandomUsername() {
-        int randomNumber = ThreadLocalRandom.current().nextInt(100000, 1000000);
-        return Integer.toString(randomNumber);
-    }
 }

@@ -103,15 +103,6 @@ public class LanServer {
         this.announceOpenRoom = announceOpenRoom;
     }
 
-    /** Returns unique IP addresses of currently connected authenticated clients. */
-    public List<String> connectedUserIps() {
-        Set<String> uniqueIps = new LinkedHashSet<>();
-        for (ClientConnection connection : playerConnections.values()) {
-            uniqueIps.add(connection.socket.getInetAddress().getHostAddress());
-        }
-        return new ArrayList<>(uniqueIps);
-    }
-
     /** Broadcasts current room announcement to all connected sockets. */
     public void broadcastRoomAnnouncement() {
         if (!running) {

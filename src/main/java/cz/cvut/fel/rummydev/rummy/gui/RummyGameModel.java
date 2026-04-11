@@ -23,6 +23,7 @@ import javafx.collections.ObservableList;
 import java.io.IOException;
 import java.net.BindException;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -93,6 +94,12 @@ public class RummyGameModel {
     /** Starts LAN room discovery and updates observable server list. */
     public void startDiscovery() {
         discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
+    }
+
+    /** Generates a random fallback username for the local player. */
+    public String generateUsername() {
+        int randomNumber = ThreadLocalRandom.current().nextInt(100000, 1000000);
+        return Integer.toString(randomNumber);
     }
 
     /** Stops networking/discovery and releases resources held by model. */
@@ -171,7 +178,7 @@ public class RummyGameModel {
             LanClient client = null;
             try {
                 Platform.runLater(chatMessages::clear);
-                client = new LanClient(username, new State(username));
+                client = createLocalClient(username);
                 client.setOnEventReceived(this::handleEventReceived);
                 client.connect(discoveredServer.hostIp(), discoveredServer.port());
                 client.joinRoom(new User(username, client.localIpAddress()));
@@ -335,7 +342,7 @@ public class RummyGameModel {
     }
 
     /** Returns current mutable state object, or null when no client exists. */
-    public State getState() {
+    private State getState() {
         LanClient client = localClient;
         return client == null ? null : client.state();
     }
@@ -355,12 +362,6 @@ public class RummyGameModel {
     public boolean isPlayerReady(String username) {
         State state = getState();
         return state != null && state.isPlayerReady(username);
-    }
-
-    /** Returns true when a local client exists and is connected. */
-    public boolean isConnected() {
-        LanClient client = localClient;
-        return client != null && client.isConnected();
     }
 
     // ======================== Event Handling ========================
@@ -428,16 +429,6 @@ public class RummyGameModel {
 
     // ======================== Logging ========================
 
-    /** Sets listener for informational log lines emitted by model. */
-    public void setOnLog(Consumer<String> listener) {
-        this.onLog = listener;
-    }
-
-    /** Sets listener for error log lines emitted by model. */
-    public void setOnErrorLog(Consumer<String> listener) {
-        this.onErrorLog = listener;
-    }
-
     private void log(String message) {
         System.out.println("[RummyGameModel] " + message);
         if (onLog != null) {
@@ -484,11 +475,15 @@ public class RummyGameModel {
     }
 
     private LanClient connectAndJoinLocalRoom(int serverPort, String username) throws IOException {
-        LanClient client = new LanClient(username, new State(username));
+        LanClient client = createLocalClient(username);
         client.setOnEventReceived(this::handleEventReceived);
         client.connect(LanAddressResolver.preferredLocalHostAddress(), serverPort);
         client.joinRoom(new User(username, client.localIpAddress()));
         return client;
+    }
+
+    private LanClient createLocalClient(String username) {
+        return new LanClient(username, new State(username));
     }
 
     private String summarizeException(String prefix, Throwable throwable) {

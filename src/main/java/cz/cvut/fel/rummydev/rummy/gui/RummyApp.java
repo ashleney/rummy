@@ -22,7 +22,7 @@ public class RummyApp extends Application {
         primaryStage = stage;
         gameModel = new RummyGameModel();
 
-        homeView = new HomeView(gameModel.getDiscoveredServersObservable(), () -> {
+        homeView = new HomeView(gameModel.getDiscoveredServersObservable(), gameModel.generateUsername(), () -> {
             String username = homeView.ensuredUsername();
             gameModel.createNewRoom(username);
         });

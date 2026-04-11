@@ -105,25 +105,4 @@ public record Card(Suit suit, Rank rank, boolean isJoker) {
         return rank.symbol + suit.symbol.toUpperCase() + ".png";
     }
 
-    /** Encodes a card into an integer identifier for compact comparisons. */
-    public static int cardToInt(Card card) {
-        if (card.isDefaultJoker()) {
-            return 0;
-        }
-        if (card.isUnknown()) {
-            return -1;
-        }
-
-        int suitOffset = switch (card.suit()) {
-        case HEARTS -> 0;
-        case DIAMONDS -> 13;
-        case CLUBS -> 26;
-        case SPADES -> 39;
-        };
-        int value = suitOffset + card.rank().value;
-        if (card.isJoker()) {
-            return 100 + value;
-        }
-        return value;
-    }
 }
