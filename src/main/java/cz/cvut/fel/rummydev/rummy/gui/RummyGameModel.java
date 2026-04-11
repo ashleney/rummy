@@ -62,8 +62,6 @@ public class RummyGameModel {
     public RummyGameModel() {
     }
 
-    // ======================== Observable Properties ========================
-
     /** Returns observable list of discovered LAN rooms. */
     public ObservableList<LanDiscoveredRoom> getDiscoveredServersObservable() {
         return discoveredServers;
@@ -89,8 +87,6 @@ public class RummyGameModel {
         return currentState;
     }
 
-    // ======================== Lifecycle & Initialization ========================
-
     /** Starts LAN room discovery and updates observable server list. */
     public void startDiscovery() {
         discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
@@ -115,8 +111,6 @@ public class RummyGameModel {
         discoveryService.stop();
         networkExecutor.shutdownNow();
     }
-
-    // ======================== Room Management ========================
 
     /** Hosts a new local room server and joins it as the given username. */
     public void createNewRoom(String username) {
@@ -198,8 +192,6 @@ public class RummyGameModel {
         });
     }
 
-    // ======================== Room Settings & Rules ========================
-
     /** Applies a predefined ruleset variant if current user is host. */
     public void applyPreset(RoomSettings.RummyVariant variant) {
         LanClient client = localClient;
@@ -234,8 +226,6 @@ public class RummyGameModel {
         client.editSettings(settings);
         log("Requested custom rule update");
     }
-
-    // ======================== Game Actions ========================
 
     /** Announces readiness to start game for current user. */
     public void requestStartGame() {
@@ -342,8 +332,6 @@ public class RummyGameModel {
         client.sendChatMessage(trimmed);
     }
 
-    // ======================== State Queries ========================
-
     /** Returns username of the connected local client, or null when absent. */
     public String getCurrentUsername() {
         LanClient client = localClient;
@@ -372,8 +360,6 @@ public class RummyGameModel {
         State state = getState();
         return state != null && state.isPlayerReady(username);
     }
-
-    // ======================== Event Handling ========================
 
     private void handleEventReceived(Event event) {
         // Log raw event
@@ -436,8 +422,6 @@ public class RummyGameModel {
         currentState.set(state);
     }
 
-    // ======================== Logging ========================
-
     private void log(String message) {
         System.out.println("[RummyGameModel] " + message);
         if (onLog != null) {
@@ -462,8 +446,6 @@ public class RummyGameModel {
             log(eventType + " " + direction + " (JSON serialization failed)");
         }
     }
-
-    // ======================== Private Helpers ========================
 
     private LanServer startServerOnAvailablePort(int startPort) throws IOException {
         for (int port = startPort; port <= MAX_PORT; port++) {
