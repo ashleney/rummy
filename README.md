@@ -10,11 +10,33 @@ The intended game flow is for player to:
 - discard to end turn
 - win by having an empty hand at the end of the turn
 
-To launch the game, run
+To launch the game on Windows, run
 ```powershell
 .\mvnw.cmd javafx:run
 ```
 
+## TODO
+
+- Config file JSON (username, whether to log, preferred presets)
+- Game logging into a file and the ability to replay client-side
+  - the client only has an anon version, it'll need the server's logs
+- Logging to file with levels (turn on with config)
+  - SLF4J, logback.classic, logback.xml config
+- elementary bots
+  - remember seen cards and calculate the chances of making a meld in the future if this is the meld we make or the card we discard, just keep making melds
+- resolve intellij issues
+- too many redundant null checks, mark nullable as nullable
+- remove methods whose only role is creating an event, create events directly
+- get rid of LanJsonProtocol, instead put the extended record near Event and relevant methods to that record or to relevant classes
+- LanDiscoveredRoom shouldn't exist, it should instead be a mapping of ip to announceroom event and a separate mapping for handling ttl
+- More nontrival unit tests
+- Run through some kind of coding style linter similar to python's ruff
+- New gui buttons to add a bot to an existing room as host and a button in the home screen to open and view a log file 
+  - avoid code duplication
+- nontrivial public functions should have javadoc. Must be nontrivial, most are trivial
+- room UI shouldn't even have an apply rules button for non-hosts
+- players cannot see who is ready, only locally if their button is greyed out
+- The program should not crash because of exceptions.
 
 ## Documentation
 
