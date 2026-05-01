@@ -89,7 +89,11 @@ public class RummyGameModel {
 
     /** Starts LAN room discovery and updates observable server list. */
     public void startDiscovery() {
-        discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
+        try {
+            discoveryService.startListening(rooms -> Platform.runLater(() -> discoveredServers.setAll(rooms)));
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed to start LAN discovery", exception));
+        }
     }
 
     /** Generates a random fallback username for the local player. */
@@ -100,15 +104,30 @@ public class RummyGameModel {
 
     /** Stops networking/discovery and releases resources held by model. */
     public void stop() {
-        if (localClient != null) {
-            localClient.disconnect();
-            localClient = null;
+        try {
+            if (localClient != null) {
+                localClient.disconnect();
+                localClient = null;
+            }
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Error while disconnecting client", exception));
         }
-        if (localServer != null) {
-            localServer.stop();
-            localServer = null;
+
+        try {
+            if (localServer != null) {
+                localServer.stop();
+                localServer = null;
+            }
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Error while stopping local server", exception));
         }
-        discoveryService.stop();
+
+        try {
+            discoveryService.stop();
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Error while stopping discovery service", exception));
+        }
+
         networkExecutor.shutdownNow();
     }
 
@@ -205,9 +224,13 @@ public class RummyGameModel {
             return;
         }
 
-        RoomSettings settings = RoomSettings.forVariant(variant, 1, null);
-        client.editSettings(settings);
-        log("Requested preset change to " + RoomSettings.variationDisplayName(variant));
+        try {
+            RoomSettings settings = RoomSettings.forVariant(variant, 1, null);
+            client.editSettings(settings);
+            log("Requested preset change to " + RoomSettings.variationDisplayName(variant));
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed to apply preset", exception));
+        }
     }
 
     /** Applies custom room rules if current user is host. */
@@ -223,8 +246,12 @@ public class RummyGameModel {
             return;
         }
 
-        client.editSettings(settings);
-        log("Requested custom rule update");
+        try {
+            client.editSettings(settings);
+            log("Requested custom rule update");
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed to apply room rules", exception));
+        }
     }
 
     /** Announces readiness to start game for current user. */
@@ -234,7 +261,7 @@ public class RummyGameModel {
             log("Cannot start game right now.");
             return;
         }
-        client.announceReady();
+        runClientAction("announce readiness", client::announceReady);
     }
 
     /** Sends draw-from-deck action for current local player. */
@@ -247,7 +274,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        client.draw(selfPlayerId);
+        runClientAction("draw from deck", () -> client.draw(selfPlayerId));
     }
 
     /** Sends draw-from-discard action for current local player. */
@@ -260,7 +287,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        client.drawFromDiscard(selfPlayerId);
+        runClientAction("draw from discard", () -> client.drawFromDiscard(selfPlayerId));
     }
 
     /** Sends discard action for current local player. */
@@ -273,7 +300,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        client.discard(selfPlayerId, card);
+        runClientAction("discard card", () -> client.discard(selfPlayerId, card));
     }
 
     /** Sends one meld action containing all selected meld groups when selection is valid. */
@@ -296,7 +323,7 @@ public class RummyGameModel {
             meldGroups[i] = group.toArray(new Card[0]);
         }
 
-        client.meld(selfPlayerId, meldGroups);
+        runClientAction("create meld", () -> client.meld(selfPlayerId, meldGroups));
     }
 
     /** Sends add-to-meld action for current local player. */
@@ -316,7 +343,7 @@ public class RummyGameModel {
             log("Cannot add card to meld: " + reason);
             return;
         }
-        client.addToMeld(selfPlayerId, meldId, selectedCard);
+        runClientAction("add card to meld", () -> client.addToMeld(selfPlayerId, meldId, selectedCard));
     }
 
     /** Sends a trimmed chat message when non-empty and connected. */
@@ -329,7 +356,7 @@ public class RummyGameModel {
         if (trimmed.isEmpty()) {
             return;
         }
-        client.sendChatMessage(trimmed);
+        runClientAction("send chat message", () -> client.sendChatMessage(trimmed));
     }
 
     /** Returns username of the connected local client, or null when absent. */
@@ -362,50 +389,62 @@ public class RummyGameModel {
     }
 
     private void handleEventReceived(Event event) {
-        // Log raw event
-        logEvent("RECEIVED", event);
+        try {
+            // Log raw event
+            logEvent("RECEIVED", event);
 
-        if (event instanceof Event.AnnounceRoom announceRoom) {
-            Platform.runLater(() -> {
-                lastAnnouncedRoom.set(announceRoom);
-                updateRoomUi();
-            });
-            return;
+            if (event instanceof Event.AnnounceRoom announceRoom) {
+                Platform.runLater(() -> {
+                    lastAnnouncedRoom.set(announceRoom);
+                    updateRoomUi();
+                });
+                return;
+            }
+
+            if (event instanceof Event.AnnounceReady) {
+                Platform.runLater(() -> {
+                    LanClient client = localClient;
+                    if (client != null) {
+                        refreshStateProperty(client.state());
+                    }
+                });
+                return;
+            }
+
+            if (event instanceof Event.Start || event instanceof Event.StartRound || event instanceof Event.Draw
+                    || event instanceof Event.DrawFromDiscard || event instanceof Event.Discard || event instanceof Event.Meld
+                    || event instanceof Event.AddToMeld || event instanceof Event.EndRound || event instanceof Event.End) {
+                Platform.runLater(() -> {
+                    LanClient client = localClient;
+                    if (client != null) {
+                        State newState = client.state();
+                        log("Setting state from " + event.getClass().getSimpleName() + " - roundStarted=" + newState.roundStarted());
+                        refreshStateProperty(newState);
+                    }
+                });
+            }
+
+            if (event instanceof Event.ChatMessage chatMessage) {
+                Platform.runLater(() -> {
+                    String prefix = chatMessage.system() ? "[SYSTEM] " : "[" + chatMessage.senderUsername() + "] ";
+                    chatMessages.add(prefix + chatMessage.message());
+                });
+                return;
+            }
+
+            if (event instanceof Event.InvalidEventRejected rejected) {
+                log("Server rejected event: " + rejected.reason());
+            }
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed while handling incoming event", exception));
         }
+    }
 
-        if (event instanceof Event.AnnounceReady) {
-            Platform.runLater(() -> {
-                LanClient client = localClient;
-                if (client != null) {
-                    refreshStateProperty(client.state());
-                }
-            });
-            return;
-        }
-
-        if (event instanceof Event.Start || event instanceof Event.StartRound || event instanceof Event.Draw
-                || event instanceof Event.DrawFromDiscard || event instanceof Event.Discard || event instanceof Event.Meld
-                || event instanceof Event.AddToMeld || event instanceof Event.EndRound || event instanceof Event.End) {
-            Platform.runLater(() -> {
-                LanClient client = localClient;
-                if (client != null) {
-                    State newState = client.state();
-                    log("Setting state from " + event.getClass().getSimpleName() + " - roundStarted=" + newState.roundStarted());
-                    refreshStateProperty(newState);
-                }
-            });
-        }
-
-        if (event instanceof Event.ChatMessage chatMessage) {
-            Platform.runLater(() -> {
-                String prefix = chatMessage.system() ? "[SYSTEM] " : "[" + chatMessage.senderUsername() + "] ";
-                chatMessages.add(prefix + chatMessage.message());
-            });
-            return;
-        }
-
-        if (event instanceof Event.InvalidEventRejected rejected) {
-            log("Server rejected event: " + rejected.reason());
+    private void runClientAction(String actionName, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed to " + actionName, exception));
         }
     }
 

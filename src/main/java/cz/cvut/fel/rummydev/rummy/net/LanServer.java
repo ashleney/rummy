@@ -142,6 +142,11 @@ public class LanServer {
                     closeConnection(connection);
                 }
             } catch (IOException e) {
+                if (running) {
+                    logError("Accept loop failed", e);
+                }
+            } catch (RuntimeException e) {
+                logError("Unexpected accept loop failure", e);
             }
         }
     }
@@ -150,19 +155,32 @@ public class LanServer {
         try {
             String line;
             while (running && (line = connection.reader.readLine()) != null) {
-                LanJsonProtocol.ClientMessage message = LanJsonProtocol.readClientMessage(line);
-                connection.username = message.senderUsername();
-                playerConnections.put(message.senderUsername(), connection);
+                try {
+                    LanJsonProtocol.ClientMessage message = LanJsonProtocol.readClientMessage(line);
+                    connection.username = message.senderUsername();
+                    playerConnections.put(message.senderUsername(), connection);
 
-                Event event = message.event();
-                if (event instanceof Event.JoinRoom joinRoom) {
-                    String remoteIp = connection.socket.getInetAddress().getHostAddress();
-                    event = new Event.JoinRoom(new cz.cvut.fel.rummydev.rummy.core.User(joinRoom.user().username(), remoteIp));
+                    Event event = message.event();
+                    if (event instanceof Event.JoinRoom joinRoom) {
+                        String remoteIp = connection.socket.getInetAddress().getHostAddress();
+                        event = new Event.JoinRoom(new cz.cvut.fel.rummydev.rummy.core.User(joinRoom.user().username(), remoteIp));
+                    }
+
+                    onClientEvent(message.senderUsername(), event);
+                } catch (IOException parseException) {
+                    logError("Failed to parse incoming client message", parseException);
+                    break;
+                } catch (RuntimeException exception) {
+                    logError("Unexpected failure while handling client message", exception);
+                    break;
                 }
-
-                onClientEvent(message.senderUsername(), event);
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            if (running) {
+                logError("Client connection loop ended with I/O error", e);
+            }
+        } catch (RuntimeException e) {
+            logError("Client connection loop crashed", e);
         } finally {
             removeConnection(connection);
         }
@@ -216,6 +234,11 @@ public class LanServer {
             connection.socket.close();
         } catch (IOException ignored) {
         }
+    }
+
+    private static void logError(String message, Exception exception) {
+        System.err.println("[LanServer] " + message + ": "
+                + exception.getClass().getSimpleName() + " - " + exception.getMessage());
     }
 
     private static final class ClientConnection {

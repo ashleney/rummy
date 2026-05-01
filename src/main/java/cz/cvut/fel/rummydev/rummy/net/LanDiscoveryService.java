@@ -113,30 +113,43 @@ public final class LanDiscoveryService {
             while (!socket.isClosed()) {
                 byte[] buffer = new byte[8192];
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-                socket.receive(packet);
+                try {
+                    socket.receive(packet);
 
-                String payload = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
-                Event.AnnounceRoom announcement = readAnnouncement(payload);
+                    String payload = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
+                    Event.AnnounceRoom announcement = readAnnouncement(payload);
 
-                String hostIp = packet.getAddress().getHostAddress();
-                if (hostIp.startsWith("127.")) {
-                    continue;
+                    String hostIp = packet.getAddress().getHostAddress();
+                    if (hostIp.startsWith("127.")) {
+                        continue;
+                    }
+                    if (announcement.serverPort() == null) {
+                        continue;
+                    }
+
+                    LanDiscoveredRoom discovered = new LanDiscoveredRoom(
+                            hostIp,
+                            announcement.serverPort(),
+                            announcement.players().length,
+                            announcement.maxPlayers(),
+                            System.currentTimeMillis()
+                    );
+                    discoveredRoomsByKey.put(hostIp + ":" + announcement.serverPort(), discovered);
+                    onRoomsChanged.accept(snapshotRooms());
+                } catch (IOException parseOrReceiveException) {
+                    if (running && !socket.isClosed()) {
+                        logError("Failed to receive or parse LAN room announcement", parseOrReceiveException);
+                    }
+                } catch (RuntimeException exception) {
+                    logError("Unexpected failure while processing LAN room announcement", exception);
                 }
-                if (announcement.serverPort() == null) {
-                    continue;
-                }
-
-                LanDiscoveredRoom discovered = new LanDiscoveredRoom(
-                        hostIp,
-                    announcement.serverPort(),
-                    announcement.players().length,
-                    announcement.maxPlayers(),
-                        System.currentTimeMillis()
-                );
-                discoveredRoomsByKey.put(hostIp + ":" + announcement.serverPort(), discovered);
-                onRoomsChanged.accept(snapshotRooms());
             }
-        } catch (IOException ignored) {
+        } catch (IOException bindException) {
+            if (running) {
+                logError("Failed to start LAN discovery listener", bindException);
+            }
+        } catch (RuntimeException exception) {
+            logError("Unexpected LAN discovery listener failure", exception);
         }
     }
 
@@ -178,8 +191,16 @@ public final class LanDiscoveryService {
                     DISCOVERY_PORT
             );
             socket.send(broadcastPacket);
-        } catch (IOException ignored) {
+        } catch (IOException exception) {
+            logError("Failed to broadcast LAN room announcement", exception);
+        } catch (RuntimeException exception) {
+            logError("Unexpected LAN broadcast failure", exception);
         }
+    }
+
+    private static void logError(String message, Exception exception) {
+        System.err.println("[LanDiscoveryService] " + message + ": "
+                + exception.getClass().getSimpleName() + " - " + exception.getMessage());
     }
 
     private static String writeAnnouncement(Event.AnnounceRoom room) throws IOException {
