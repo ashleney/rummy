@@ -39,38 +39,38 @@ public class RummyApp extends Application {
         gameModel.setLastRuleset(appConfig.lastRuleset());
 
         homeView = new HomeView(
-                gameModel.getDiscoveredServersObservable(),
+                gameModel.discoveredServers,
                 appConfig.username(),
                 () -> {
             String username = homeView.ensuredUsername();
             gameModel.createNewRoom(username);
         });
-        homeView.setOnUsernameCommitted(this::persistUsername);
-        homeView.setOnJoinRoom(room -> {
+        homeView.onUsernameCommitted = this::persistUsername;
+        homeView.onJoinRoom = room -> {
             String username = homeView.ensuredUsername();
             gameModel.joinDiscoveredRoom(room, username);
-        });
+        };
 
         roomView = new RoomView();
-        roomView.setOnApplyPreset(variant -> {
+        roomView.onApplyPreset = variant -> {
             RoomSettings ruleset = RoomSettings.forVariant(variant, 1, (Integer) null);
             persistLastRuleset(ruleset);
             gameModel.applyPreset(variant);
-        });
-        roomView.setOnApplyRules(settings -> {
+        };
+        roomView.onApplyRules = settings -> {
             persistLastRuleset(settings);
             gameModel.applyRules(settings);
-        });
-        roomView.setOnReady(() -> gameModel.requestStartGame());
+        };
+        roomView.onReady = () -> gameModel.requestStartGame();
 
         gameView = new GameView();
-        gameView.setOnDrawPileClicked(unused -> gameModel.drawFromDeck());
-        gameView.setOnDiscardPileClicked(unused -> gameModel.drawFromDiscard());
-        gameView.setOnDiscardSelected(card -> gameModel.discardCard(card));
-        gameView.setOnMeldSelected(groups -> gameModel.meldCards(groups));
-        gameView.setOnAddToMeld((meldId, card) -> gameModel.addToMeld(meldId, card));
-        gameView.setOnChatSend(message -> gameModel.sendChat(message));
-        gameView.bindChatMessages(gameModel.getChatMessagesObservable());
+        gameView.onDrawPileClicked = unused -> gameModel.drawFromDeck();
+        gameView.onDiscardPileClicked = unused -> gameModel.drawFromDiscard();
+        gameView.onDiscardSelected = card -> gameModel.discardCard(card);
+        gameView.onMeldSelected = groups -> gameModel.meldCards(groups);
+        gameView.onAddToMeld = (meldId, card) -> gameModel.addToMeld(meldId, card);
+        gameView.onChatSend = message -> gameModel.sendChat(message);
+        gameView.bindChatMessages(gameModel.chatMessages);
 
         homeScene = new Scene(homeView, 520, 380);
         roomScene = new Scene(roomView);
@@ -84,7 +84,7 @@ public class RummyApp extends Application {
         log("Started application");
 
         // Listen to room updates and switch to room scene
-        gameModel.lastAnnouncedRoomProperty().addListener((obs, oldVal, newVal) -> {
+        gameModel.lastAnnouncedRoom.addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 refreshRoomUi();
                 if (primaryStage.getScene() != gameScene) {
@@ -94,7 +94,7 @@ public class RummyApp extends Application {
         });
 
         // Listen to game state changes and switch scenes
-        gameModel.currentStateProperty().addListener((obs, oldVal, newVal) -> {
+        gameModel.currentState.addListener((obs, oldVal, newVal) -> {
             if (newVal != null && newVal.roundStarted()) {
                 if (primaryStage.getScene() != gameScene) {
                     primaryStage.setScene(gameScene);
@@ -106,9 +106,9 @@ public class RummyApp extends Application {
 
     private void refreshRoomUi() {
         String username = gameModel.getCurrentUsername();
-        String endpoint = gameModel.currentRoomEndpointProperty().get();
-        if (gameModel.lastAnnouncedRoomProperty().get() != null) {
-            roomView.renderRoom(gameModel.lastAnnouncedRoomProperty().get(), endpoint, username, gameModel);
+        String endpoint = gameModel.currentRoomEndpoint.get();
+        if (gameModel.lastAnnouncedRoom.get() != null) {
+            roomView.renderRoom(gameModel.lastAnnouncedRoom.get(), endpoint, username, gameModel);
         }
         Platform.runLater(primaryStage::sizeToScene);
     }
@@ -118,7 +118,7 @@ public class RummyApp extends Application {
             return;
         }
         String username = gameModel.getCurrentUsername();
-        gameView.setHeader("Game (" + username + ")");
+        gameView.headerLabel.setText("Game (" + username + ")");
         gameView.refreshFromState(state, username);
         Platform.runLater(primaryStage::sizeToScene);
     }

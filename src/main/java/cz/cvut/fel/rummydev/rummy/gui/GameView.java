@@ -35,7 +35,7 @@ public class GameView extends BorderPane {
     private static final double SIDE_CARD_WIDTH = 90;
     private static final String CARD_BACK_RESOURCE = "/cards/BACK.png";
 
-    private final Label headerLabel;
+    public final Label headerLabel;
     private final Button drawPileButton;
     private final Button discardPileButton;
     private final ListView<String> playersList;
@@ -58,12 +58,12 @@ public class GameView extends BorderPane {
     private int selectedMeldIndex;
     private Meld[] displayedMelds;
 
-    private Consumer<Void> onDrawPileClicked;
-    private Consumer<Void> onDiscardPileClicked;
-    private Consumer<List<List<Card>>> onMeldSelected;
-    private Consumer<Card> onDiscardSelected;
-    private BiConsumer<Integer, Card> onAddToMeld;
-    private Consumer<String> onChatSend;
+    public Consumer<Void> onDrawPileClicked = unused -> {};
+    public Consumer<Void> onDiscardPileClicked = unused -> {};
+    public Consumer<List<List<Card>>> onMeldSelected = groups -> {};
+    public Consumer<Card> onDiscardSelected = card -> {};
+    public BiConsumer<Integer, Card> onAddToMeld = (meldId, card) -> {};
+    public Consumer<String> onChatSend = message -> {};
 
     /** Creates the in-game board view with piles, melds, hand actions, and chat. */
     public GameView() {
@@ -82,14 +82,10 @@ public class GameView extends BorderPane {
         drawPileButton.setGraphic(loadCardImage(CARD_BACK_RESOURCE, SIDE_CARD_WIDTH));
 
         drawPileButton.setOnAction(event -> {
-            if (onDrawPileClicked != null) {
-                onDrawPileClicked.accept(null);
-            }
+            onDrawPileClicked.accept(null);
         });
         discardPileButton.setOnAction(event -> {
-            if (onDiscardPileClicked != null) {
-                onDiscardPileClicked.accept(null);
-            }
+            onDiscardPileClicked.accept(null);
         });
 
         VBox leftPane = new VBox(14,
@@ -122,9 +118,6 @@ public class GameView extends BorderPane {
         chatInput = new TextField();
         chatInput.setPromptText("Type message and press Enter");
         chatInput.setOnAction(event -> {
-            if (onChatSend == null) {
-                return;
-            }
             String message = chatInput.getText();
             if (message == null || message.isBlank()) {
                 return;
@@ -165,7 +158,7 @@ public class GameView extends BorderPane {
         confirmMeldsButton = new Button("Confirm Melds");
         confirmMeldsButton.setDisable(true);
         confirmMeldsButton.setOnAction(event -> {
-            if (onMeldSelected == null || pendingMeldGroups.isEmpty()) {
+            if (pendingMeldGroups.isEmpty()) {
                 return;
             }
             ArrayList<List<Card>> groups = new ArrayList<>();
@@ -178,9 +171,6 @@ public class GameView extends BorderPane {
 
         discardSelectedButton = new Button("Discard Selected");
         discardSelectedButton.setOnAction(event -> {
-            if (onDiscardSelected == null) {
-                return;
-            }
             List<Card> selectedCards = getSelectedCards();
             if (selectedCards.size() == 1) {
                 onDiscardSelected.accept(selectedCards.get(0));
@@ -189,9 +179,6 @@ public class GameView extends BorderPane {
 
         addToMeldButton = new Button("Add Card To Selected Meld");
         addToMeldButton.setOnAction(event -> {
-            if (onAddToMeld == null) {
-                return;
-            }
             List<Card> selectedCards = getSelectedCards();
             if (selectedMeldIndex >= 0 && selectedCards.size() == 1) {
                 requestAddSelectedCardToMeld(selectedMeldIndex, selectedCards.get(0));
@@ -214,41 +201,6 @@ public class GameView extends BorderPane {
         setBottom(bottomPane);
         setMinWidth(1100);
         setMinHeight(700);
-    }
-
-    /** Sets top header text shown above gameplay area. */
-    public void setHeader(String text) {
-        headerLabel.setText(text);
-    }
-
-    /** Sets callback for clicking draw pile. */
-    public void setOnDrawPileClicked(Consumer<Void> callback) {
-        onDrawPileClicked = callback;
-    }
-
-    /** Sets callback for clicking discard pile. */
-    public void setOnDiscardPileClicked(Consumer<Void> callback) {
-        onDiscardPileClicked = callback;
-    }
-
-    /** Sets callback for melding currently selected hand cards. */
-    public void setOnMeldSelected(Consumer<List<List<Card>>> callback) {
-        onMeldSelected = callback;
-    }
-
-    /** Sets callback for discarding currently selected card. */
-    public void setOnDiscardSelected(Consumer<Card> callback) {
-        onDiscardSelected = callback;
-    }
-
-    /** Sets callback for adding selected card to selected meld row. */
-    public void setOnAddToMeld(BiConsumer<Integer, Card> callback) {
-        onAddToMeld = callback;
-    }
-
-    /** Sets callback for sending chat text from input field. */
-    public void setOnChatSend(Consumer<String> callback) {
-        onChatSend = callback;
     }
 
     /** Binds chat display area to an observable message list. */
@@ -403,9 +355,6 @@ public class GameView extends BorderPane {
     }
 
     private void requestAddSelectedCardToMeld(int meldIndex, Card card) {
-        if (onAddToMeld == null) {
-            return;
-        }
         onAddToMeld.accept(meldIndex, card);
     }
 

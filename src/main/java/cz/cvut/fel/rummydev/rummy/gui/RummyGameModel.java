@@ -49,11 +49,11 @@ public class RummyGameModel {
     private volatile RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
 
     // Observable properties exposed to views
-    private final ObservableList<LanDiscoveredRoom> discoveredServers = FXCollections.observableArrayList();
-    private final ObservableList<String> chatMessages = FXCollections.observableArrayList();
-    private final StringProperty currentRoomEndpoint = new SimpleStringProperty("");
-    private final ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoom = new SimpleObjectProperty<>();
-    private final ObjectProperty<State> currentState = new SimpleObjectProperty<>();
+    public final ObservableList<LanDiscoveredRoom> discoveredServers = FXCollections.observableArrayList();
+    public final ObservableList<String> chatMessages = FXCollections.observableArrayList();
+    public final StringProperty currentRoomEndpoint = new SimpleStringProperty("");
+    public final ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoom = new SimpleObjectProperty<>();
+    public final ObjectProperty<State> currentState = new SimpleObjectProperty<>();
 
     // Event listeners
     private Consumer<String> onLog;
@@ -63,36 +63,11 @@ public class RummyGameModel {
     public RummyGameModel() {
     }
 
-    /** Returns observable list of discovered LAN rooms. */
-    public ObservableList<LanDiscoveredRoom> getDiscoveredServersObservable() {
-        return discoveredServers;
-    }
-
     /** Sets last-used ruleset applied automatically when hosting a new room. */
     public void setLastRuleset(RoomSettings ruleset) {
         this.lastRuleset = ruleset == null
                 ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
                 : ruleset;
-    }
-
-    /** Returns observable chat message list used by game view. */
-    public ObservableList<String> getChatMessagesObservable() {
-        return chatMessages;
-    }
-
-    /** Returns property storing textual room endpoint description. */
-    public StringProperty currentRoomEndpointProperty() {
-        return currentRoomEndpoint;
-    }
-
-    /** Returns property containing the latest room announcement event. */
-    public ObjectProperty<Event.AnnounceRoom> lastAnnouncedRoomProperty() {
-        return lastAnnouncedRoom;
-    }
-
-    /** Returns property exposing current mutable game state instance. */
-    public ObjectProperty<State> currentStateProperty() {
-        return currentState;
     }
 
     /** Starts LAN room discovery and updates observable server list. */

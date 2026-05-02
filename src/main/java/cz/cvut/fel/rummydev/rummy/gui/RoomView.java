@@ -24,9 +24,9 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public class RoomView extends VBox {
-    private final Label roomHeaderLabel;
+    public final Label roomHeaderLabel;
     private final ListView<String> playersList;
-    private final Label currentPresetLabel;
+    public final Label currentPresetLabel;
     private final VBox playersPane;
     private final VBox rulesPane;
 
@@ -50,9 +50,9 @@ public class RoomView extends VBox {
     private final CheckBox mustDiscardToWinField;
 
     private final ObservableList<String> displayPlayers = FXCollections.observableArrayList();
-    private Consumer<RoomSettings.RummyVariant> onApplyPreset;
-    private Consumer<RoomSettings> onApplyRules;
-    private Runnable onReady;
+    public Consumer<RoomSettings.RummyVariant> onApplyPreset = variant -> {};
+    public Consumer<RoomSettings> onApplyRules = settings -> {};
+    public Runnable onReady = () -> {};
 
     /** Creates the lobby room view with player list, rule controls, and ready action. */
     public RoomView() {
@@ -83,7 +83,7 @@ public class RoomView extends VBox {
         presetComboBox.getSelectionModel().select(RoomSettings.RummyVariant.SCALA_40);
         applyPresetButton = new Button("Apply Preset");
         applyPresetButton.setOnAction(event -> {
-            if (onApplyPreset != null && presetComboBox.getValue() != null) {
+            if (presetComboBox.getValue() != null) {
                 onApplyPreset.accept(presetComboBox.getValue());
             }
         });
@@ -114,20 +114,16 @@ public class RoomView extends VBox {
 
         applyRulesButton = new Button("Apply Rules");
         applyRulesButton.setOnAction(event -> {
-            if (onApplyRules != null) {
-                RoomSettings parsed = parseRoomSettings();
-                if (parsed != null) {
-                    onApplyRules.accept(parsed);
-                }
+            RoomSettings parsed = parseRoomSettings();
+            if (parsed != null) {
+                onApplyRules.accept(parsed);
             }
         });
 
         readyButton = new Button("Ready");
         readyButton.setOnAction(event -> {
             readyButton.setDisable(true);
-            if (onReady != null) {
-                onReady.run();
-            }
+            onReady.run();
         });
 
             rulesPane = new VBox(8,
@@ -153,31 +149,6 @@ public class RoomView extends VBox {
         );
             setStyle("-fx-padding: 16;");
             setMinWidth(700);
-    }
-
-    /** Sets callback for applying a preset variant. */
-    public void setOnApplyPreset(Consumer<RoomSettings.RummyVariant> onApplyPreset) {
-        this.onApplyPreset = onApplyPreset;
-    }
-
-    /** Sets callback for applying manually edited room settings. */
-    public void setOnApplyRules(Consumer<RoomSettings> onApplyRules) {
-        this.onApplyRules = onApplyRules;
-    }
-
-    /** Sets callback for ready button action. */
-    public void setOnReady(Runnable onReady) {
-        this.onReady = onReady;
-    }
-
-    /** Sets header text shown at top of room view. */
-    public void setHeader(String header) {
-        roomHeaderLabel.setText(header);
-    }
-
-    /** Sets textual label for currently active rules preset. */
-    public void setCurrentPresetText(String text) {
-        currentPresetLabel.setText(text);
     }
 
     /** Enables or disables host-editable rule controls. */
@@ -242,8 +213,8 @@ public class RoomView extends VBox {
     public void renderRoom(Event.AnnounceRoom room, String endpoint, String currentUsername, RummyGameModel gameModel) {
         if (room == null) {
             displayPlayers.clear();
-            setHeader("Room UI");
-            setCurrentPresetText("Current preset: Custom");
+            roomHeaderLabel.setText("Room UI");
+            currentPresetLabel.setText("Current preset: Custom");
             setRuleControlsEditable(false);
             readyButton.setVisible(true);
             readyButton.setManaged(true);
@@ -264,7 +235,7 @@ public class RoomView extends VBox {
         RoomSettings settings = room.settings();
         Optional<RoomSettings.RummyVariant> preset = settings == null ? Optional.empty() : settings.matchingPresetVariation();
         String presetText = preset.map(RoomSettings::variationDisplayName).orElse("Custom");
-        setCurrentPresetText("Current preset: " + presetText);
+        currentPresetLabel.setText("Current preset: " + presetText);
         populateFromSettings(settings);
 
         boolean host = players.length > 0
@@ -285,9 +256,9 @@ public class RoomView extends VBox {
         }
 
         if (endpoint == null || endpoint.isBlank()) {
-            setHeader("Room UI");
+            roomHeaderLabel.setText("Room UI");
         } else {
-            setHeader("Room UI (" + endpoint + ")");
+            roomHeaderLabel.setText("Room UI (" + endpoint + ")");
         }
     }
 
