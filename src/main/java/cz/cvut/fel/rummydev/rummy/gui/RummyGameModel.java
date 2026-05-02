@@ -46,6 +46,7 @@ public class RummyGameModel {
     private final LanDiscoveryService discoveryService = new LanDiscoveryService();
     private volatile LanServer localServer;
     private volatile LanClient localClient;
+    private volatile RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
 
     // Observable properties exposed to views
     private final ObservableList<LanDiscoveredRoom> discoveredServers = FXCollections.observableArrayList();
@@ -65,6 +66,13 @@ public class RummyGameModel {
     /** Returns observable list of discovered LAN rooms. */
     public ObservableList<LanDiscoveredRoom> getDiscoveredServersObservable() {
         return discoveredServers;
+    }
+
+    /** Sets last-used ruleset applied automatically when hosting a new room. */
+    public void setLastRuleset(RoomSettings ruleset) {
+        this.lastRuleset = ruleset == null
+                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
+                : ruleset;
     }
 
     /** Returns observable chat message list used by game view. */
@@ -149,9 +157,8 @@ public class RummyGameModel {
                 discoveryService.startBroadcasting(server::port, server.game()::getRoomState);
                 client = connectAndJoinLocalRoom(server.port(), username);
                 
-                // Apply default settings immediately
-                RoomSettings defaultSettings = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
-                client.editSettings(defaultSettings);
+                // Apply last-used ruleset immediately.
+                client.editSettings(lastRuleset);
                 
                 localServer = server;
                 localClient = client;

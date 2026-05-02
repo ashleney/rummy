@@ -1,9 +1,12 @@
 package cz.cvut.fel.rummydev.rummy.gui;
 
+import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+
+import java.io.IOException;
 
 
 public class RummyApp extends Application {
@@ -15,25 +18,49 @@ public class RummyApp extends Application {
     private RoomView roomView;
     private GameView gameView;
     private RummyGameModel gameModel;
+    private RummyConfigStore configStore;
+    private RummyConfigStore.AppConfig appConfig;
 
     @Override
     /** Initializes scenes, binds model callbacks, and starts discovery on app launch. */
     public void start(Stage stage) {
         primaryStage = stage;
         gameModel = new RummyGameModel();
+        configStore = new RummyConfigStore();
 
-        homeView = new HomeView(gameModel.getDiscoveredServersObservable(), gameModel.generateUsername(), () -> {
+        String fallbackUsername = gameModel.generateUsername();
+        try {
+            appConfig = configStore.loadOrCreateDefaults(fallbackUsername);
+        } catch (IOException exception) {
+            appConfig = RummyConfigStore.AppConfig.defaults(fallbackUsername);
+            log("Failed to load config, using defaults: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+        }
+
+        gameModel.setLastRuleset(appConfig.lastRuleset());
+
+        homeView = new HomeView(
+                gameModel.getDiscoveredServersObservable(),
+                appConfig.username(),
+                () -> {
             String username = homeView.ensuredUsername();
             gameModel.createNewRoom(username);
         });
+        homeView.setOnUsernameCommitted(this::persistUsername);
         homeView.setOnJoinRoom(room -> {
             String username = homeView.ensuredUsername();
             gameModel.joinDiscoveredRoom(room, username);
         });
 
         roomView = new RoomView();
-        roomView.setOnApplyPreset(variant -> gameModel.applyPreset(variant));
-        roomView.setOnApplyRules(settings -> gameModel.applyRules(settings));
+        roomView.setOnApplyPreset(variant -> {
+            RoomSettings ruleset = RoomSettings.forVariant(variant, 1, (Integer) null);
+            persistLastRuleset(ruleset);
+            gameModel.applyPreset(variant);
+        });
+        roomView.setOnApplyRules(settings -> {
+            persistLastRuleset(settings);
+            gameModel.applyRules(settings);
+        });
         roomView.setOnReady(() -> gameModel.requestStartGame());
 
         gameView = new GameView();
@@ -100,9 +127,34 @@ public class RummyApp extends Application {
         System.out.println("[RummyApp] " + message);
     }
 
+    private void persistUsername(String username) {
+        appConfig = new RummyConfigStore.AppConfig(username, appConfig.lastRuleset());
+        try {
+            configStore.save(appConfig);
+        } catch (IOException exception) {
+            log("Failed to save config: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+        }
+    }
+
+    private void persistLastRuleset(RoomSettings ruleset) {
+        RoomSettings lastRuleset = ruleset == null
+                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
+                : ruleset;
+        gameModel.setLastRuleset(lastRuleset);
+        appConfig = new RummyConfigStore.AppConfig(appConfig.username(), lastRuleset);
+        try {
+            configStore.save(appConfig);
+        } catch (IOException exception) {
+            log("Failed to save config: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+        }
+    }
+
     @Override
     /** Stops model services and delegates shutdown to JavaFX Application. */
     public void stop() throws Exception {
+        if (homeView != null) {
+            persistUsername(homeView.ensuredUsername());
+        }
         gameModel.stop();
         super.stop();
     }

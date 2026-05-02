@@ -17,7 +17,6 @@ To launch the game on Windows, run
 
 ## TODO
 
-- Config file JSON (username, whether to log, preferred presets)
 - Game logging into a file and the ability to replay client-side
   - the client only has an anon version, it'll need the server's logs
 - Logging to file with levels (turn on with config)
@@ -36,7 +35,6 @@ To launch the game on Windows, run
 - nontrivial public functions should have javadoc. Must be nontrivial, most are trivial
 - room UI shouldn't even have an apply rules button for non-hosts
 - players cannot see who is ready, only locally if their button is greyed out
-- The program should not crash because of exceptions.
 
 ## Documentation
 

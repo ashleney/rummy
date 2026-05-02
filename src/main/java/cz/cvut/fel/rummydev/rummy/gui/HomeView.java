@@ -21,6 +21,7 @@ public class HomeView extends VBox {
     private final ListView<LanDiscoveredRoom> discoveredListView;
 
     private Consumer<LanDiscoveredRoom> onJoinRoom;
+    private Consumer<String> onUsernameCommitted;
 
     /** Creates the home screen with username input, create button, and discovered-room list. */
     public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
@@ -29,6 +30,12 @@ public class HomeView extends VBox {
 
         Label usernameLabel = new Label("Username");
         usernameField = new TextField(initialUsername);
+        usernameField.setOnAction(event -> commitUsername());
+        usernameField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (wasFocused && !isFocused) {
+                commitUsername();
+            }
+        });
 
         createRoomButton = new Button("Create New Room");
         createRoomButton.setOnAction(event -> onCreateRoom.run());
@@ -65,9 +72,21 @@ public class HomeView extends VBox {
         return trimmed;
     }
 
+    /** Sets callback invoked when username editing is committed. */
+    public void setOnUsernameCommitted(Consumer<String> onUsernameCommitted) {
+        this.onUsernameCommitted = onUsernameCommitted;
+    }
+
     /** Sets callback invoked when user clicks Join on a discovered room. */
     public void setOnJoinRoom(Consumer<LanDiscoveredRoom> onJoinRoom) {
         this.onJoinRoom = onJoinRoom;
+    }
+
+    private void commitUsername() {
+        Consumer<String> callback = onUsernameCommitted;
+        if (callback != null) {
+            callback.accept(ensuredUsername());
+        }
     }
 
     private final class ServerCell extends ListCell<LanDiscoveredRoom> {
