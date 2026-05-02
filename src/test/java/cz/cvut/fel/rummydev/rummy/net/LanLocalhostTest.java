@@ -78,8 +78,8 @@ class LanLocalhostTest {
             clientA.connect("127.0.0.1", port);
             clientB.connect("127.0.0.1", port);
 
-            clientA.joinRoom(user("Alice", "127.0.0.1"));
-            clientB.joinRoom(user("Bob", "127.0.0.1"));
+            clientA.send(new Event.JoinRoom(user("Alice", "127.0.0.1")));
+            clientB.send(new Event.JoinRoom(user("Bob", "127.0.0.1")));
 
             assertTrue(bothSeeTwoPlayersLatch.await(3, TimeUnit.SECONDS), "Both clients should see two players");
             assertEquals(2, server.game().getRoomPlayers().size());

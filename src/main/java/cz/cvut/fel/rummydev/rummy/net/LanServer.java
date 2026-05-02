@@ -108,7 +108,7 @@ public class LanServer {
         if (!running) {
             return;
         }
-        Event announce = game.getRoomState();
+        Event announce = new Event.AnnounceRoom(game.getRoomPlayers().toArray(new cz.cvut.fel.rummydev.rummy.core.User[0]), game.getMaxPlayers(), null, game.getRoomSettings());
         for (ClientConnection connection : connections) {
             sendEvent(connection, announce);
         }
@@ -133,7 +133,7 @@ public class LanServer {
                 ClientConnection connection = new ClientConnection(socket);
                 connections.add(connection);
                 if (announceOpenRoom) {
-                    sendEvent(connection, game.getRoomState());
+                    sendEvent(connection, new Event.AnnounceRoom(game.getRoomPlayers().toArray(new cz.cvut.fel.rummydev.rummy.core.User[0]), game.getMaxPlayers(), null, game.getRoomSettings()));
                 }
                 ExecutorService pool = clientPool;
                 if (pool != null) {

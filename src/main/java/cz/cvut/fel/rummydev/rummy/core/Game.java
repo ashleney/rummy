@@ -134,12 +134,6 @@ public class Game {
         return false;
     }
 
-    /** Returns the current room announcement snapshot for LAN broadcasting. */
-    public Event.AnnounceRoom getRoomState() {
-        User[] players = roomPlayers.toArray(new User[0]);
-        return new Event.AnnounceRoom(players, maxPlayers, null, roomSettings);
-    }
-
     /** Handles room join request and returns events to broadcast to affected clients. */
     public Map<String, List<Event>> playerJoinRoom(User user) {
         Map<String, List<Event>> events = new HashMap<>();
@@ -168,8 +162,7 @@ public class Game {
         }
         
         // Announce updated room to all players (including new one)
-        Event.AnnounceRoom announceEvent = getRoomState();
-        addForAllRoomPlayers(events, announceEvent);
+        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
         
         return events;
     }
@@ -199,8 +192,7 @@ public class Game {
         }
         
         // Announce updated room to all remaining players
-        Event.AnnounceRoom announceEvent = getRoomState();
-        addForAllRoomPlayers(events, announceEvent);
+        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
         
         return events;
     }
@@ -225,8 +217,7 @@ public class Game {
         readyPlayers.clear();
 
         // Announce updated room to all players
-        Event.AnnounceRoom announceEvent = getRoomState();
-        addForAllRoomPlayers(events, announceEvent);
+        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
 
         return events;
     }
@@ -274,6 +265,16 @@ public class Game {
     /** Returns players currently present in the room lobby. */
     public ArrayList<User> getRoomPlayers() {
         return roomPlayers;
+    }
+
+    /** Returns configured room capacity. */
+    public int getMaxPlayers() {
+        return maxPlayers;
+    }
+
+    /** Returns room settings used when starting the game. */
+    public RoomSettings getRoomSettings() {
+        return roomSettings;
     }
 
     /** Sets room settings used when starting the game. */

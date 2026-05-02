@@ -101,52 +101,12 @@ public class LanClient {
         }
     }
 
-    public void joinRoom(User user) {
-        send(new Event.JoinRoom(user));
-    }
-
-    public void removePlayer(String usernameToRemove) {
-        send(new Event.RemovePlayer(usernameToRemove));
-    }
-
-    public void editSettings(RoomSettings settings) {
-        send(new Event.EditSettings(settings));
-    }
-
-    public void announceReady() {
-        send(new Event.AnnounceReady(username, true));
-    }
-
     public String localIpAddress() {
         Socket activeSocket = socket;
         if (activeSocket == null) {
             return "0.0.0.0";
         }
         return activeSocket.getLocalAddress().getHostAddress();
-    }
-
-    public void draw(int playerId) {
-        send(new Event.Draw(playerId, null));
-    }
-
-    public void drawFromDiscard(int playerId) {
-        send(new Event.DrawFromDiscard(playerId));
-    }
-
-    public void discard(int playerId, Card card) {
-        send(new Event.Discard(playerId, card));
-    }
-
-    public void meld(int playerId, Card[][] melds) {
-        send(new Event.Meld(playerId, melds));
-    }
-
-    public void addToMeld(int playerId, int meldId, Card card) {
-        send(new Event.AddToMeld(playerId, meldId, card));
-    }
-
-    public void sendChatMessage(String message) {
-        send(new Event.ChatMessage(username, message, false));
     }
 
     private void receiveLoop() {

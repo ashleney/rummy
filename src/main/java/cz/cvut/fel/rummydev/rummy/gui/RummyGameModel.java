@@ -128,16 +128,24 @@ public class RummyGameModel {
             LanClient client = null;
             try {
                 Platform.runLater(chatMessages::clear);
-                server = startServerOnAvailablePort(BASE_PORT);
-                discoveryService.startBroadcasting(server::port, server.game()::getRoomState);
-                client = connectAndJoinLocalRoom(server.port(), username);
+                final LanServer finalServer = server = startServerOnAvailablePort(BASE_PORT);
+                discoveryService.startBroadcasting(
+                        finalServer::port,
+                        () -> new Event.AnnounceRoom(
+                                finalServer.game().getRoomPlayers().toArray(new User[0]),
+                                finalServer.game().getMaxPlayers(),
+                                null,
+                                finalServer.game().getRoomSettings()
+                        )
+                );
+                final LanClient finalClient = client = connectAndJoinLocalRoom(finalServer.port(), username);
                 
                 // Apply last-used ruleset immediately.
-                client.editSettings(lastRuleset);
+                finalClient.send(new Event.EditSettings(lastRuleset));
                 
                 localServer = server;
                 localClient = client;
-                final int boundPort = server.port();
+                final int boundPort = finalServer.port();
                 Platform.runLater(() -> {
                     currentRoomEndpoint.set("hosting on port " + boundPort);
                     log("Local room server started on port " + boundPort);
@@ -176,7 +184,7 @@ public class RummyGameModel {
                 client = createLocalClient(username);
                 client.setOnEventReceived(this::handleEventReceived);
                 client.connect(discoveredServer.hostIp(), discoveredServer.port());
-                client.joinRoom(new User(username, client.localIpAddress()));
+                client.send(new Event.JoinRoom(new User(username, client.localIpAddress())));
                 localClient = client;
 
                 Platform.runLater(() -> {
@@ -208,7 +216,7 @@ public class RummyGameModel {
 
         try {
             RoomSettings settings = RoomSettings.forVariant(variant, 1, null);
-            client.editSettings(settings);
+            client.send(new Event.EditSettings(settings));
             log("Requested preset change to " + RoomSettings.variationDisplayName(variant));
         } catch (RuntimeException exception) {
             errorLog(summarizeException("Failed to apply preset", exception));
@@ -229,7 +237,7 @@ public class RummyGameModel {
         }
 
         try {
-            client.editSettings(settings);
+            client.send(new Event.EditSettings(settings));
             log("Requested custom rule update");
         } catch (RuntimeException exception) {
             errorLog(summarizeException("Failed to apply room rules", exception));
@@ -243,7 +251,7 @@ public class RummyGameModel {
             log("Cannot start game right now.");
             return;
         }
-        runClientAction("announce readiness", client::announceReady);
+        runClientAction("announce readiness", () -> client.send(new Event.AnnounceReady(client.username(), true)));
     }
 
     /** Sends draw-from-deck action for current local player. */
@@ -256,7 +264,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        runClientAction("draw from deck", () -> client.draw(selfPlayerId));
+        runClientAction("draw from deck", () -> client.send(new Event.Draw(selfPlayerId, null)));
     }
 
     /** Sends draw-from-discard action for current local player. */
@@ -269,7 +277,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        runClientAction("draw from discard", () -> client.drawFromDiscard(selfPlayerId));
+        runClientAction("draw from discard", () -> client.send(new Event.DrawFromDiscard(selfPlayerId)));
     }
 
     /** Sends discard action for current local player. */
@@ -282,7 +290,7 @@ public class RummyGameModel {
         if (selfPlayerId == null) {
             return;
         }
-        runClientAction("discard card", () -> client.discard(selfPlayerId, card));
+        runClientAction("discard card", () -> client.send(new Event.Discard(selfPlayerId, card)));
     }
 
     /** Sends one meld action containing all selected meld groups when selection is valid. */
@@ -305,7 +313,7 @@ public class RummyGameModel {
             meldGroups[i] = group.toArray(new Card[0]);
         }
 
-        runClientAction("create meld", () -> client.meld(selfPlayerId, meldGroups));
+        runClientAction("create meld", () -> client.send(new Event.Meld(selfPlayerId, meldGroups)));
     }
 
     /** Sends add-to-meld action for current local player. */
@@ -325,7 +333,7 @@ public class RummyGameModel {
             log("Cannot add card to meld: " + reason);
             return;
         }
-        runClientAction("add card to meld", () -> client.addToMeld(selfPlayerId, meldId, selectedCard));
+        runClientAction("add card to meld", () -> client.send(new Event.AddToMeld(selfPlayerId, meldId, selectedCard)));
     }
 
     /** Sends a trimmed chat message when non-empty and connected. */
@@ -338,7 +346,7 @@ public class RummyGameModel {
         if (trimmed.isEmpty()) {
             return;
         }
-        runClientAction("send chat message", () -> client.sendChatMessage(trimmed));
+        runClientAction("send chat message", () -> client.send(new Event.ChatMessage(client.username(), trimmed, false)));
     }
 
     /** Returns username of the connected local client, or null when absent. */
@@ -490,7 +498,7 @@ public class RummyGameModel {
         LanClient client = createLocalClient(username);
         client.setOnEventReceived(this::handleEventReceived);
         client.connect(LanAddressResolver.preferredLocalHostAddress(), serverPort);
-        client.joinRoom(new User(username, client.localIpAddress()));
+        client.send(new Event.JoinRoom(new User(username, client.localIpAddress())));
         return client;
     }
 
