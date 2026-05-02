@@ -25,8 +25,6 @@ To launch the game on Windows, run
   - remember seen cards and calculate the chances of making a meld in the future if this is the meld we make or the card we discard, just keep making melds
 - resolve intellij issues
 - too many redundant null checks, mark nullable as nullable
-- remove methods whose only role is creating an event, create events directly
-- get rid of LanJsonProtocol, instead put the extended record near Event and relevant methods to that record or to relevant classes
 - LanDiscoveredRoom shouldn't exist, it should instead be a mapping of ip to announceroom event and a separate mapping for handling ttl
 - More nontrival unit tests
 - Run through some kind of coding style linter similar to python's ruff

@@ -87,7 +87,7 @@ public class LanClient {
             throw new IllegalStateException("Client is not connected");
         }
         try {
-            String json = LanJsonProtocol.writeClientMessage(username, event);
+            String json = Event.writeClientMessage(username, event);
             System.out.println("[LanClient] SENT: " + json);
             activeWriter.write(json);
             activeWriter.newLine();
@@ -113,7 +113,7 @@ public class LanClient {
         try {
             String line;
             while (connected && reader != null && (line = reader.readLine()) != null) {
-                Event event = LanJsonProtocol.readEvent(line);
+                Event event = Event.read(line);
                 Event processed = state.processEvent(event);
                 Consumer<Event> callback = onEventReceived;
                 if (callback != null) {

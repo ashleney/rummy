@@ -2,7 +2,10 @@ package cz.cvut.fel.rummydev.rummy.core;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /// Game Events.
 /// When sending events to clients, fields like cards and seed may be hidden.
@@ -26,6 +29,8 @@ import org.jetbrains.annotations.Nullable;
     @JsonSubTypes.Type(value = Event.InvalidEventRejected.class, name = "InvalidEventRejected")
 })
 public sealed interface Event {
+    ObjectMapper MAPPER = new ObjectMapper();
+
     /// Room announced to LAN, sent by server. Contains current players and settings.
     record AnnounceRoom(User[] players, int maxPlayers, @Nullable Integer serverPort, @Nullable RoomSettings settings) implements Event {}
     /// Player requested to join a room, sent by client.
@@ -73,6 +78,25 @@ public sealed interface Event {
     record End() implements Event {}
     /// Last event from a player was invalid and had to be rejected, sent by server to only one client.
     record InvalidEventRejected(String reason) implements Event {}
+
+    /// Client message wrapper for LAN transport.
+    record ClientMessage(String senderUsername, Event event) {}
+
+    public static String writeClientMessage(String senderUsername, Event event) throws IOException {
+        return MAPPER.writeValueAsString(new ClientMessage(senderUsername, event));
+    }
+
+    public static ClientMessage readClientMessage(String json) throws IOException {
+        return MAPPER.readValue(json, ClientMessage.class);
+    }
+
+    public static String write(Event event) throws IOException {
+        return MAPPER.writeValueAsString(event);
+    }
+
+    public static Event read(String json) throws IOException {
+        return MAPPER.readValue(json, Event.class);
+    }
 
     /** Returns an event view with hidden information redacted for the specified player. */
     public static Event anonymize(Event abstractEvent, int playerId) {

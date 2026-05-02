@@ -8,14 +8,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-class LanJsonProtocolTest {
+class EventJsonHelpersTest {
 
     @Test
     void clientMessageRoundTripPreservesSenderAndJoinPayload() throws Exception {
         User host = new User("Host", "192.168.0.10");
 
-        String json = LanJsonProtocol.writeClientMessage("Host", new Event.JoinRoom(host));
-        LanJsonProtocol.ClientMessage decoded = LanJsonProtocol.readClientMessage(json);
+        String json = Event.writeClientMessage("Host", new Event.JoinRoom(host));
+        Event.ClientMessage decoded = Event.readClientMessage(json);
 
         assertEquals("Host", decoded.senderUsername());
         Event.JoinRoom join = assertInstanceOf(Event.JoinRoom.class, decoded.event());
@@ -28,8 +28,8 @@ class LanJsonProtocolTest {
         RoomSettings settings = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 123);
         Event.AnnounceRoom original = new Event.AnnounceRoom(users, 4, null, settings);
 
-        String json = LanJsonProtocol.writeEvent(original);
-        Event decoded = LanJsonProtocol.readEvent(json);
+        String json = Event.write(original);
+        Event decoded = Event.read(json);
 
         Event.AnnounceRoom announce = assertInstanceOf(Event.AnnounceRoom.class, decoded);
         assertEquals(4, announce.maxPlayers());

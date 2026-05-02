@@ -156,7 +156,7 @@ public class LanServer {
             String line;
             while (running && (line = connection.reader.readLine()) != null) {
                 try {
-                    LanJsonProtocol.ClientMessage message = LanJsonProtocol.readClientMessage(line);
+                    Event.ClientMessage message = Event.readClientMessage(line);
                     connection.username = message.senderUsername();
                     playerConnections.put(message.senderUsername(), connection);
 
@@ -200,7 +200,7 @@ public class LanServer {
 
     private void sendEvent(ClientConnection connection, Event event) {
         try {
-            String json = LanJsonProtocol.writeEvent(event);
+            String json = Event.write(event);
             String recipient = connection.username != null ? connection.username : "UNKNOWN";
             System.out.println("[LanServer] SENT to " + recipient + ": " + json);
 
