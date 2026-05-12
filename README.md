@@ -21,15 +21,11 @@ To launch the game on Windows, run
   - the client only has an anon version, it'll need the server's logs
 - Logging to file with levels (turn on with config)
   - SLF4J, logback.classic, logback.xml config
-- elementary bots
-  - remember seen cards and calculate the chances of making a meld in the future if this is the meld we make or the card we discard, just keep making melds
 - resolve intellij issues
 - too many redundant null checks, mark nullable as nullable
 - LanDiscoveredRoom shouldn't exist, it should instead be a mapping of ip to announceroom event and a separate mapping for handling ttl
 - More nontrival unit tests
 - Run through some kind of coding style linter similar to python's ruff
-- New gui buttons to add a bot to an existing room as host and a button in the home screen to open and view a log file 
-  - avoid code duplication
 - nontrivial public functions should have javadoc. Must be nontrivial, most are trivial
 - players cannot see who is ready, only locally if their button is greyed out (deep rooted issue, don't bother yet)
 

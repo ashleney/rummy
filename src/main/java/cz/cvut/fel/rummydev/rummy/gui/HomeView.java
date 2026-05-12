@@ -18,10 +18,12 @@ public class HomeView extends VBox {
     public final TextField usernameField;
     private final String initialUsername;
     private final Button createRoomButton;
+    private final Button openLogButton;
     private final ListView<LanDiscoveredRoom> discoveredListView;
 
     public Consumer<LanDiscoveredRoom> onJoinRoom = room -> {};
     public Consumer<String> onUsernameCommitted = username -> {};
+    public Runnable onOpenLogFile = () -> {};
 
     /** Creates the home screen with username input, create button, and discovered-room list. */
     public HomeView(ObservableList<LanDiscoveredRoom> discoveredServers, String initialUsername, Runnable onCreateRoom) {
@@ -40,12 +42,15 @@ public class HomeView extends VBox {
         createRoomButton = new Button("Create New Room");
         createRoomButton.setOnAction(event -> onCreateRoom.run());
 
+        openLogButton = new Button("Open Log File");
+        openLogButton.setOnAction(event -> onOpenLogFile.run());
+
         Label discoveredLabel = new Label("Discovered servers");
         discoveredListView = new ListView<>(discoveredServers);
         discoveredListView.setCellFactory(list -> new ServerCell());
         VBox.setVgrow(discoveredListView, Priority.ALWAYS);
 
-        getChildren().addAll(usernameLabel, usernameField, createRoomButton, discoveredLabel, discoveredListView);
+        getChildren().addAll(usernameLabel, usernameField, new HBox(8, createRoomButton, openLogButton), discoveredLabel, discoveredListView);
         setStyle("-fx-padding: 16;");
     }
 

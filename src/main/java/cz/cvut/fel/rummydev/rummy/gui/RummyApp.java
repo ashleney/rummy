@@ -6,10 +6,21 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
+import java.awt.Desktop;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 
 public class RummyApp extends Application {
+    private static final DateTimeFormatter LOG_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     private Stage primaryStage;
     private Scene homeScene;
     private Scene roomScene;
@@ -20,6 +31,7 @@ public class RummyApp extends Application {
     private RummyGameModel gameModel;
     private RummyConfigStore configStore;
     private RummyConfigStore.AppConfig appConfig;
+    private final Path logFilePath = Paths.get(System.getProperty("user.home"), "rummy-semproj.log");
 
     @Override
     /** Initializes scenes, binds model callbacks, and starts discovery on app launch. */
@@ -27,6 +39,8 @@ public class RummyApp extends Application {
         primaryStage = stage;
         gameModel = new RummyGameModel();
         configStore = new RummyConfigStore();
+        gameModel.setOnLog(message -> appendLogLine("[RummyGameModel] " + message));
+        gameModel.setOnErrorLog(message -> appendLogLine("[RummyGameModel][ERROR] " + message));
 
         String fallbackUsername = gameModel.generateUsername();
         try {
@@ -46,6 +60,7 @@ public class RummyApp extends Application {
             gameModel.createNewRoom(username);
         });
         homeView.onUsernameCommitted = this::persistUsername;
+        homeView.onOpenLogFile = this::openLogFile;
         homeView.onJoinRoom = room -> {
             String username = homeView.ensuredUsername();
             gameModel.joinDiscoveredRoom(room, username);
@@ -62,6 +77,9 @@ public class RummyApp extends Application {
             gameModel.applyRules(settings);
         };
         roomView.onReady = () -> gameModel.requestStartGame();
+        roomView.onLeaveRoom = gameModel::leaveRoom;
+        roomView.onAddBot = gameModel::addBot;
+        roomView.onKickPlayer = gameModel::removePlayer;
 
         gameView = new GameView();
         gameView.onDrawPileClicked = unused -> gameModel.drawFromDeck();
@@ -125,6 +143,32 @@ public class RummyApp extends Application {
 
     private void log(String message) {
         System.out.println("[RummyApp] " + message);
+        appendLogLine("[RummyApp] " + message);
+    }
+
+    private void appendLogLine(String message) {
+        String line = LocalDateTime.now().format(LOG_TIMESTAMP) + " " + message + System.lineSeparator();
+        try {
+            Files.writeString(logFilePath, line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException exception) {
+            System.err.println("[RummyApp] Failed to append log file: " + exception.getMessage());
+        }
+    }
+
+    private void openLogFile() {
+        try {
+            Files.createDirectories(logFilePath.getParent());
+            if (!Files.exists(logFilePath)) {
+                Files.writeString(logFilePath, "", StandardCharsets.UTF_8, StandardOpenOption.CREATE);
+            }
+            if (!Desktop.isDesktopSupported()) {
+                log("Desktop file opening is not supported on this platform.");
+                return;
+            }
+            Desktop.getDesktop().open(logFilePath.toFile());
+        } catch (IOException exception) {
+            log("Failed to open log file: " + exception.getMessage());
+        }
     }
 
     private void persistUsername(String username) {

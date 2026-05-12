@@ -181,7 +181,7 @@ public final class LanDiscoveryService {
                 return;
             }
 
-            Event.AnnounceRoom discoveryRoom = new Event.AnnounceRoom(room.players(), room.maxPlayers(), serverPortSupplier.getAsInt(), room.settings());
+            Event.AnnounceRoom discoveryRoom = new Event.AnnounceRoom(room.players(), room.maxPlayers(), serverPortSupplier.getAsInt(), room.settings(), room.readyPlayers());
             String payload = writeAnnouncement(discoveryRoom);
             byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
             DatagramPacket broadcastPacket = new DatagramPacket(

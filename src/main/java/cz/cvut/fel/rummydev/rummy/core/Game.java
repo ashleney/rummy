@@ -2,10 +2,14 @@ package cz.cvut.fel.rummydev.rummy.core;
 
 
 import cz.cvut.fel.rummydev.rummy.core.player.Player;
+import cz.cvut.fel.rummydev.rummy.core.meld.Meld;
+import cz.cvut.fel.rummydev.rummy.core.meld.MeldCandidates;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -24,6 +28,8 @@ public class Game {
     private boolean gameInProgress;
     private @Nullable String roomOwnerUsername;
     private java.util.Set<String> readyPlayers;
+    private java.util.Set<String> botPlayers;
+    private Map<String, ArrayList<Card>> botHands;
 
     protected State state;
     protected ArrayList<Event> log;
@@ -38,6 +44,8 @@ public class Game {
         this.log = new ArrayList<>();
         this.roomOwnerUsername = null;
         this.readyPlayers = new java.util.HashSet<>();
+        this.botPlayers = new java.util.HashSet<>();
+        this.botHands = new HashMap<>();
     }
 
     /** Processes one network event and returns routed user events plus room rebroadcast hint. */
@@ -57,6 +65,9 @@ public class Game {
             shouldRebroadcastRoom = hasRoomAnnouncement(events);
         } else if (event instanceof Event.EditSettings editSettingsEvent) {
             events = editSettings(senderUsername, editSettingsEvent.settings());
+            shouldRebroadcastRoom = hasRoomAnnouncement(events);
+        } else if (event instanceof Event.AddBot) {
+            events = addBot(senderUsername);
             shouldRebroadcastRoom = hasRoomAnnouncement(events);
         } else if (event instanceof Event.AnnounceReady readyEvent) {
             if (!readyEvent.username().equals(senderUsername)) {
@@ -157,12 +168,11 @@ public class Game {
             if (roomOwnerUsername == null) {
                 roomOwnerUsername = user.username();
             }
-            // Clear readiness when player joins
-            readyPlayers.clear();
+            resetReadinessAfterRosterChange();
         }
         
         // Announce updated room to all players (including new one)
-        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
+        addForAllRoomPlayers(events, currentRoomAnnouncement());
         
         return events;
     }
@@ -184,7 +194,10 @@ public class Game {
         }
         
         roomPlayers.removeIf(p -> p.username().equals(username));
+        botPlayers.remove(username);
+        botHands.remove(username);
         readyPlayers.remove(username);
+        resetReadinessAfterRosterChange();
 
         // If owner left, next player becomes owner
         if (username.equals(roomOwnerUsername) && !roomPlayers.isEmpty()) {
@@ -192,7 +205,7 @@ public class Game {
         }
         
         // Announce updated room to all remaining players
-        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
+        addForAllRoomPlayers(events, currentRoomAnnouncement());
         
         return events;
     }
@@ -213,12 +226,39 @@ public class Game {
         }
 
         this.roomSettings = newSettings;
-        // Clear readiness when settings change
-        readyPlayers.clear();
+        resetReadinessAfterRosterChange();
 
         // Announce updated room to all players
-        addForAllRoomPlayers(events, new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings));
+        addForAllRoomPlayers(events, currentRoomAnnouncement());
 
+        return events;
+    }
+
+    /** Handles host request to add a bot and returns updated room events. */
+    public Map<String, List<Event>> addBot(String requesterUsername) {
+        Map<String, List<Event>> events = new HashMap<>();
+
+        if (gameInProgress) {
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Cannot add bots during game"));
+            return events;
+        }
+
+        if (!requesterUsername.equals(roomOwnerUsername)) {
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Only room owner can add bots"));
+            return events;
+        }
+
+        if (isFull()) {
+            addForUser(events, requesterUsername, new Event.InvalidEventRejected("Room is full"));
+            return events;
+        }
+
+        String botUsername = generateBotUsername();
+        botPlayers.add(botUsername);
+        roomPlayers.add(new User(botUsername, "BOT"));
+        resetReadinessAfterRosterChange();
+
+        addForAllRoomPlayers(events, currentRoomAnnouncement());
         return events;
     }
 
@@ -277,6 +317,11 @@ public class Game {
         return roomSettings;
     }
 
+    /** Returns usernames that are currently ready in the lobby. */
+    public java.util.Set<String> getReadyPlayers() {
+        return new HashSet<>(readyPlayers);
+    }
+
     /** Sets room settings used when starting the game. */
     public void setRoomSettings(RoomSettings settings) {
         this.roomSettings = settings;
@@ -296,6 +341,7 @@ public class Game {
         
         this.roomSettings = settings;
         this.gameInProgress = true;
+        this.botHands = new HashMap<>();
         
         // Create Start event
         User[] users = roomPlayers.toArray(new User[0]);
@@ -316,6 +362,13 @@ public class Game {
         Card[][] initialDraw = dealInitialCards(deck, users.length, settings.cardsPerPlayer());
         Event.StartRound startRoundEvent = new Event.StartRound(initialDraw, 0);
         log.add(startRoundEvent);
+
+        for (int playerId = 0; playerId < users.length; playerId++) {
+            String username = users[playerId].username();
+            if (botPlayers.contains(username)) {
+                botHands.put(username, new ArrayList<>(Arrays.asList(initialDraw[playerId])));
+            }
+        }
         
         // Initialize state with StartRound event
         state.processEvent(startRoundEvent);
@@ -350,12 +403,21 @@ public class Game {
     /** Processes an in-game client event and returns per-user routed responses. */
     public Map<String, List<Event>> processClientEvent(String username, Event abstractEvent) {
         Map<String, List<Event>> events = new HashMap<>();
-        
+        if (processSingleEvent(username, abstractEvent, events) == null) {
+            return events;
+        }
+
+        continueBotTurns(events);
+        return events;
+    }
+
+    private @Nullable Event processSingleEvent(String username, Event abstractEvent, Map<String, List<Event>> events) {
         // Reject server-generated events
-        if (abstractEvent instanceof Event.Start 
-                || abstractEvent instanceof Event.StartRound 
+        if (abstractEvent instanceof Event.Start
+                || abstractEvent instanceof Event.StartRound
                 || abstractEvent instanceof Event.AnnounceRoom
                 || abstractEvent instanceof Event.JoinRoom
+                || abstractEvent instanceof Event.AddBot
                 || abstractEvent instanceof Event.RemovePlayer
                 || abstractEvent instanceof Event.EditSettings
                 || abstractEvent instanceof Event.AnnounceReady
@@ -363,14 +425,14 @@ public class Game {
                 || abstractEvent instanceof Event.End) {
             events.put(username, new ArrayList<>());
             events.get(username).add(new Event.InvalidEventRejected("Clients cannot send this event type"));
-            return events;
+            return null;
         }
-        
+
         if (!gameInProgress || state.players == null) {
             addForUser(events, username, new Event.InvalidEventRejected("Game not in progress"));
-            return events;
+            return null;
         }
-        
+
         // Initialize events map for all players
         for (Player player : state.players) {
             events.computeIfAbsent(player.user().username(), ignored -> new ArrayList<>());
@@ -380,9 +442,10 @@ public class Game {
         if (invalidReason != null) {
             events.get(username).add(new Event.InvalidEventRejected(invalidReason));
             events.get(username).add(new Event.ChatMessage("SYSTEM", invalidReason, true));
-            return events;
+            return null;
         }
 
+        Card discardTopBeforeDrawFromDiscard = abstractEvent instanceof Event.DrawFromDiscard ? state.topDiscardOrNull() : null;
         Event modifiedEvent;
         try {
             modifiedEvent = state.processEvent(abstractEvent);
@@ -392,10 +455,11 @@ public class Game {
                     : e.getMessage();
             events.get(username).add(new Event.InvalidEventRejected(reason));
             events.get(username).add(new Event.ChatMessage("SYSTEM", reason, true));
-            return events;
+            return null;
         }
         log.add(modifiedEvent);
-        
+        updateBotHand(username, abstractEvent, modifiedEvent, discardTopBeforeDrawFromDiscard);
+
         // Send anonymized event to all players
         for (Player player : state.players) {
             events.get(player.user().username()).add(Event.anonymize(modifiedEvent, player.playerId()));
@@ -411,7 +475,7 @@ public class Game {
                     events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Round ended: " + endRoundEvent.reason(), true));
                 }
                 gameInProgress = false;
-                break;
+                return modifiedEvent;
             }
         }
 
@@ -425,6 +489,209 @@ public class Game {
             gameInProgress = false;
         }
 
-        return events;
+        return modifiedEvent;
+    }
+
+    private void continueBotTurns(Map<String, List<Event>> events) {
+        int safetyCounter = 0;
+        while (gameInProgress && currentBotUsername() != null && safetyCounter++ < 20) {
+            String botUsername = currentBotUsername();
+            Integer botPlayerId = findPlayerId(botUsername);
+            if (botPlayerId == null) {
+                return;
+            }
+
+            if (!state.currentPlayerHasDrawnThisTurn) {
+                Card topDiscard = state.topDiscardOrNull();
+                boolean shouldDrawDiscard = topDiscard != null && shouldPreferDiscard(botUsername, topDiscard);
+                Event drawEvent = shouldDrawDiscard
+                        ? new Event.DrawFromDiscard(botPlayerId)
+                        : new Event.Draw(botPlayerId, null);
+                if (processSingleEvent(botUsername, drawEvent, events) == null || !gameInProgress) {
+                    return;
+                }
+            }
+
+            if (!gameInProgress || state.currentPlayerId == null || !botUsername.equals(state.players[state.currentPlayerId].user().username())) {
+                continue;
+            }
+
+            ArrayList<Card> botHand = botHands.get(botUsername);
+            if (botHand != null && !botHand.isEmpty()) {
+                List<List<Meld>> combinations = MeldCandidates.meldCombinations(new ArrayList<>(botHand));
+                List<Meld> bestCombo = chooseBestMeldCombination(botUsername, combinations);
+                if (!bestCombo.isEmpty()) {
+                    Card[][] meldGroups = new Card[bestCombo.size()][];
+                    for (int i = 0; i < bestCombo.size(); i++) {
+                        meldGroups[i] = bestCombo.get(i).getCards().toArray(new Card[0]);
+                    }
+                    if (processSingleEvent(botUsername, new Event.Meld(botPlayerId, meldGroups), events) == null || !gameInProgress) {
+                        return;
+                    }
+                }
+            }
+
+            if (!gameInProgress || state.currentPlayerId == null || !botUsername.equals(state.players[state.currentPlayerId].user().username())) {
+                continue;
+            }
+
+            ArrayList<Card> currentHand = botHands.get(botUsername);
+            if (currentHand == null || currentHand.isEmpty()) {
+                return;
+            }
+
+            Card discard = chooseDiscardCard(currentHand);
+            if (processSingleEvent(botUsername, new Event.Discard(botPlayerId, discard), events) == null) {
+                return;
+            }
+        }
+    }
+
+    private void updateBotHand(String username, Event abstractEvent, Event modifiedEvent, Card discardedFromDiscardPile) {
+        ArrayList<Card> botHand = botHands.get(username);
+        if (botHand == null) {
+            return;
+        }
+
+        switch (abstractEvent) {
+        case Event.Draw event -> {
+            if (modifiedEvent instanceof Event.Draw modifiedDraw && modifiedDraw.card() != null) {
+                botHand.add(modifiedDraw.card());
+            }
+        }
+        case Event.DrawFromDiscard _ -> {
+            if (discardedFromDiscardPile != null) {
+                botHand.remove(discardedFromDiscardPile);
+            }
+        }
+        case Event.Discard event -> botHand.remove(event.card());
+        case Event.Meld event -> {
+            for (Card card : event.flattenedCards()) {
+                botHand.remove(card);
+            }
+        }
+        case Event.AddToMeld event -> botHand.remove(event.card());
+        default -> {
+        }
+        }
+    }
+
+    private boolean shouldPreferDiscard(String botUsername, Card topDiscard) {
+        ArrayList<Card> hand = botHands.get(botUsername);
+        if (hand == null || hand.isEmpty()) {
+            return false;
+        }
+
+        int scoreWithoutDiscard = bestMeldScore(hand);
+        ArrayList<Card> withDiscard = new ArrayList<>(hand);
+        withDiscard.add(topDiscard);
+        int scoreWithDiscard = bestMeldScore(withDiscard);
+        return scoreWithDiscard > scoreWithoutDiscard;
+    }
+
+    private List<Meld> chooseBestMeldCombination(String botUsername, List<List<Meld>> combinations) {
+        Integer playerId = findPlayerId(botUsername);
+        boolean alreadyOpened = playerId != null && state.players != null && state.players[playerId].hasOpenedHand();
+
+        List<Meld> best = List.of();
+        int bestScore = 0;
+        int bestCardCount = 0;
+        for (List<Meld> combination : combinations) {
+            int score = 0;
+            int cardCount = 0;
+            for (Meld meld : combination) {
+                score += meld.points();
+                cardCount += meld.getCards().size();
+            }
+            if (!alreadyOpened && state.settings != null && score < state.settings.minInitialMeldPoints()) {
+                continue;
+            }
+            if (score > bestScore || (score == bestScore && cardCount > bestCardCount)) {
+                bestScore = score;
+                bestCardCount = cardCount;
+                best = combination;
+            }
+        }
+        return best;
+    }
+
+    private int bestMeldScore(List<Card> cards) {
+        int bestScore = 0;
+        for (List<Meld> combination : MeldCandidates.meldCombinations(new ArrayList<>(cards))) {
+            int score = 0;
+            for (Meld meld : combination) {
+                score += meld.points();
+            }
+            if (score > bestScore) {
+                bestScore = score;
+            }
+        }
+        return bestScore;
+    }
+
+    private Card chooseDiscardCard(List<Card> cards) {
+        Card bestCard = cards.get(0);
+        for (Card card : cards) {
+            if (card.getValue() < bestCard.getValue()) {
+                bestCard = card;
+            }
+        }
+        return bestCard;
+    }
+
+    private @Nullable Integer findPlayerId(String username) {
+        if (state.players == null) {
+            return null;
+        }
+        for (Player player : state.players) {
+            if (player.user().username().equals(username)) {
+                return player.playerId();
+            }
+        }
+        return null;
+    }
+
+    private @Nullable String currentBotUsername() {
+        if (state.players == null || state.currentPlayerId == null || state.currentPlayerId < 0 || state.currentPlayerId >= state.players.length) {
+            return null;
+        }
+        String username = state.players[state.currentPlayerId].user().username();
+        return botPlayers.contains(username) ? username : null;
+    }
+
+    private void resetReadinessAfterRosterChange() {
+        readyPlayers.clear();
+        readyPlayers.addAll(botPlayers);
+    }
+
+    private Event.AnnounceRoom currentRoomAnnouncement() {
+        return new Event.AnnounceRoom(roomPlayers.toArray(new User[0]), maxPlayers, null, roomSettings, new HashSet<>(readyPlayers));
+    }
+
+    private String generateBotUsername() {
+        String[] adjectives = {
+                "Swift", "Brave", "Clever", "Witty", "Nimble", "Bold", "Calm", "Lucky",
+                "Merry", "Shiny", "Quiet", "Gentle", "Bright", "Cool", "Rapid", "Tidy"
+        };
+        String[] nouns = {
+                "Fox", "Otter", "Eagle", "Panda", "Wolf", "Hawk", "Lynx", "Raven",
+                "Turtle", "Falcon", "Badger", "Tiger", "Swan", "Viper", "Orca", "Koala"
+        };
+        while (true) {
+            String adjective = adjectives[ThreadLocalRandom.current().nextInt(adjectives.length)];
+            String noun = nouns[ThreadLocalRandom.current().nextInt(nouns.length)];
+            int number = ThreadLocalRandom.current().nextInt(1, 100);
+            String generatedName = "Bot" + adjective + noun + number;
+            boolean alreadyUsed = false;
+            for (User player : roomPlayers) {
+                if (player.username().equals(generatedName)) {
+                    alreadyUsed = true;
+                    break;
+                }
+            }
+            if (!alreadyUsed) {
+                return generatedName;
+            }
+        }
     }
 }

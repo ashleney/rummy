@@ -81,8 +81,28 @@ public class RummyGameModel {
 
     /** Generates a random fallback username for the local player. */
     public String generateUsername() {
-        int randomNumber = ThreadLocalRandom.current().nextInt(100000, 1000000);
-        return Integer.toString(randomNumber);
+        String[] adjectives = {
+                "Swift", "Brave", "Clever", "Witty", "Nimble", "Bold", "Calm", "Lucky",
+                "Merry", "Shiny", "Quiet", "Gentle", "Bright", "Cool", "Rapid", "Tidy"
+        };
+        String[] nouns = {
+                "Fox", "Otter", "Eagle", "Panda", "Wolf", "Hawk", "Lynx", "Raven",
+                "Turtle", "Falcon", "Badger", "Tiger", "Swan", "Viper", "Orca", "Koala"
+        };
+        String adjective = adjectives[ThreadLocalRandom.current().nextInt(adjectives.length)];
+        String noun = nouns[ThreadLocalRandom.current().nextInt(nouns.length)];
+        int randomNumber = ThreadLocalRandom.current().nextInt(1, 100);
+        return adjective + noun + randomNumber;
+    }
+
+    /** Sets an application log callback for persisted log output. */
+    public void setOnLog(Consumer<String> onLog) {
+        this.onLog = onLog;
+    }
+
+    /** Sets an application error-log callback for persisted log output. */
+    public void setOnErrorLog(Consumer<String> onErrorLog) {
+        this.onErrorLog = onErrorLog;
     }
 
     /** Stops networking/discovery and releases resources held by model. */
@@ -135,7 +155,8 @@ public class RummyGameModel {
                                 finalServer.game().getRoomPlayers().toArray(new User[0]),
                                 finalServer.game().getMaxPlayers(),
                                 null,
-                                finalServer.game().getRoomSettings()
+                        finalServer.game().getRoomSettings(),
+                        finalServer.game().getReadyPlayers()
                         )
                 );
                 final LanClient finalClient = client = connectAndJoinLocalRoom(finalServer.port(), username);
@@ -252,6 +273,76 @@ public class RummyGameModel {
             return;
         }
         runClientAction("announce readiness", () -> client.send(new Event.AnnounceReady(client.username(), true)));
+    }
+
+    /** Requests that the room owner add a bot. */
+    public void addBot() {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            log("Cannot add bot right now.");
+            return;
+        }
+        if (!isCurrentUserHost()) {
+            log("Only host can add bots.");
+            return;
+        }
+        runClientAction("add bot", () -> client.send(new Event.AddBot()));
+    }
+
+    /** Requests removing the given player or leaves the room when targeting the local user. */
+    public void removePlayer(String username) {
+        LanClient client = localClient;
+        if (client == null || !client.isConnected()) {
+            log("Cannot remove player right now.");
+            return;
+        }
+
+        String targetUsername = username == null || username.isBlank() ? client.username() : username;
+        if (targetUsername.equals(client.username())) {
+            leaveRoom();
+            return;
+        }
+
+        runClientAction("remove player", () -> client.send(new Event.RemovePlayer(targetUsername)));
+    }
+
+    /** Leaves the current room and tears down any local hosting server. */
+    public void leaveRoom() {
+        LanClient client = localClient;
+        if (client == null) {
+            return;
+        }
+
+        try {
+            if (client.isConnected()) {
+                client.send(new Event.RemovePlayer(client.username()));
+            }
+        } catch (RuntimeException exception) {
+            errorLog(summarizeException("Failed to leave room", exception));
+        } finally {
+            try {
+                client.disconnect();
+            } catch (RuntimeException exception) {
+                errorLog(summarizeException("Failed while disconnecting from room", exception));
+            }
+            localClient = null;
+
+            if (localServer != null && localServer.isRunning()) {
+                try {
+                    localServer.stop();
+                } catch (RuntimeException exception) {
+                    errorLog(summarizeException("Failed while stopping hosted room", exception));
+                }
+                localServer = null;
+            }
+
+            Platform.runLater(() -> {
+                currentRoomEndpoint.set("");
+                lastAnnouncedRoom.set(null);
+                currentState.set(null);
+                chatMessages.clear();
+            });
+        }
     }
 
     /** Sends draw-from-deck action for current local player. */
@@ -372,12 +463,6 @@ public class RummyGameModel {
         return currentUsername != null && currentUsername.equals(firstPlayerUsername);
     }
 
-    /** Returns true when the given username is marked ready in local state. */
-    public boolean isPlayerReady(String username) {
-        State state = getState();
-        return state != null && state.isPlayerReady(username);
-    }
-
     private void handleEventReceived(Event event) {
         try {
             // Log raw event
@@ -443,6 +528,12 @@ public class RummyGameModel {
         if (room == null) {
             return;
         }
+    }
+
+    /** Returns true when the given username is marked ready in the latest room announcement. */
+    public boolean isPlayerReady(String username) {
+        Event.AnnounceRoom room = lastAnnouncedRoom.get();
+        return room != null && room.readyPlayers() != null && room.readyPlayers().contains(username);
     }
 
     private void refreshStateProperty(State state) {

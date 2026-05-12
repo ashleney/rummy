@@ -1,6 +1,7 @@
 module cz.cvut.fel.rummydev.rummy_semproj {
     requires transitive javafx.graphics;
     requires javafx.controls;
+    requires java.desktop;
 
     requires org.kordamp.ikonli.javafx;
     requires org.kordamp.bootstrapfx.core;

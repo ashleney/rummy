@@ -13,6 +13,7 @@ import java.io.IOException;
 @JsonSubTypes({
     @JsonSubTypes.Type(value = Event.AnnounceRoom.class, name = "AnnounceRoom"),
     @JsonSubTypes.Type(value = Event.JoinRoom.class, name = "JoinRoom"),
+    @JsonSubTypes.Type(value = Event.AddBot.class, name = "AddBot"),
     @JsonSubTypes.Type(value = Event.RemovePlayer.class, name = "RemovePlayer"),
     @JsonSubTypes.Type(value = Event.EditSettings.class, name = "EditSettings"),
     @JsonSubTypes.Type(value = Event.AnnounceReady.class, name = "AnnounceReady"),
@@ -32,9 +33,11 @@ public sealed interface Event {
     ObjectMapper MAPPER = new ObjectMapper();
 
     /// Room announced to LAN, sent by server. Contains current players and settings.
-    record AnnounceRoom(User[] players, int maxPlayers, @Nullable Integer serverPort, @Nullable RoomSettings settings) implements Event {}
+    record AnnounceRoom(User[] players, int maxPlayers, @Nullable Integer serverPort, @Nullable RoomSettings settings, @Nullable java.util.Set<String> readyPlayers) implements Event {}
     /// Player requested to join a room, sent by client.
     record JoinRoom(User user) implements Event {}
+    /// Room owner requested to add a bot player, sent by client.
+    record AddBot() implements Event {}
     /// Remove a player from the room, sent by client. Only the player themselves or room owner can send this.
     record RemovePlayer(String username) implements Event {}
     /// Room owner requested to edit room settings, sent by client. Only the room owner can send this.
@@ -103,6 +106,7 @@ public sealed interface Event {
         return switch (abstractEvent) {
             case AnnounceRoom event -> event;
             case JoinRoom event -> event;
+            case AddBot event -> event;
             case RemovePlayer event -> event;
             case EditSettings event -> event;
             case AnnounceReady event -> event;

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EventJsonHelpersTest {
 
@@ -26,7 +27,9 @@ class EventJsonHelpersTest {
     void eventRoundTripPreservesAnnounceRoomPayload() throws Exception {
         User[] users = new User[] { new User("Alice", "192.168.0.11"), new User("Bob", "192.168.0.12") };
         RoomSettings settings = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 123);
-        Event.AnnounceRoom original = new Event.AnnounceRoom(users, 4, null, settings);
+        java.util.Set<String> readyPlayers = new java.util.HashSet<>();
+        readyPlayers.add("Alice");
+        Event.AnnounceRoom original = new Event.AnnounceRoom(users, 4, null, settings, readyPlayers);
 
         String json = Event.write(original);
         Event decoded = Event.read(json);
@@ -37,5 +40,6 @@ class EventJsonHelpersTest {
         assertEquals("Alice", announce.players()[0].username());
         assertEquals("Bob", announce.players()[1].username());
         assertEquals(settings, announce.settings());
+        assertTrue(announce.readyPlayers().contains("Alice"));
     }
 }

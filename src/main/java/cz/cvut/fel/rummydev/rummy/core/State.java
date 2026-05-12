@@ -59,6 +59,7 @@ public class State {
         return switch (abstractEvent) {
         case Event.AnnounceRoom _ -> "Server-only event type";
         case Event.JoinRoom _ -> "Server-only event type";
+        case Event.AddBot _ -> "Server-only event type";
         case Event.RemovePlayer _ -> "Server-only event type";
         case Event.EditSettings _ -> "Server-only event type";
         case Event.AnnounceReady _ -> "Server-only event type";
@@ -179,6 +180,7 @@ public class State {
         switch (abstractEvent) {
         case Event.AnnounceRoom _ -> {}
         case Event.JoinRoom _ -> {}
+        case Event.AddBot _ -> {}
         case Event.RemovePlayer _ -> {}
         case Event.EditSettings _ -> {}
         case Event.AnnounceReady event -> {

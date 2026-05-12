@@ -34,6 +34,12 @@ public class RoomView extends VBox {
     private final Button applyPresetButton;
     private final Button applyRulesButton;
     private final Button readyButton;
+    private final Button leaveRoomButton;
+    private final Button addBotButton;
+    private final Button kickSelectedButton;
+
+    private String currentUsernameContext;
+    private boolean currentHostContext;
 
     private final TextField roundCountField;
     private final TextField deckCountField;
@@ -53,6 +59,9 @@ public class RoomView extends VBox {
     public Consumer<RoomSettings.RummyVariant> onApplyPreset = variant -> {};
     public Consumer<RoomSettings> onApplyRules = settings -> {};
     public Runnable onReady = () -> {};
+    public Runnable onLeaveRoom = () -> {};
+    public Runnable onAddBot = () -> {};
+    public Consumer<String> onKickPlayer = username -> {};
 
     /** Creates the lobby room view with player list, rule controls, and ready action. */
     public RoomView() {
@@ -126,13 +135,30 @@ public class RoomView extends VBox {
             onReady.run();
         });
 
+        leaveRoomButton = new Button("Leave Room");
+        leaveRoomButton.setOnAction(event -> onLeaveRoom.run());
+
+        addBotButton = new Button("Add Bot");
+        addBotButton.setOnAction(event -> onAddBot.run());
+
+        kickSelectedButton = new Button("Kick Selected");
+        kickSelectedButton.setOnAction(event -> {
+            String selectedUsername = selectedPlayerUsername();
+            if (selectedUsername != null) {
+                onKickPlayer.accept(selectedUsername);
+            }
+        });
+
+        playersList.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> updateActionButtons());
+
             rulesPane = new VBox(8,
                 rulesLabel,
                 currentPresetLabel,
                 selectPresetLabel,
                 presetRow,
                 form,
-                new HBox(8, applyRulesButton, readyButton)
+                new HBox(8, applyRulesButton, readyButton),
+                new HBox(8, leaveRoomButton, addBotButton, kickSelectedButton)
             );
             rulesPane.setAlignment(Pos.TOP_LEFT);
             VBox.setVgrow(form, Priority.ALWAYS);
@@ -165,6 +191,14 @@ public class RoomView extends VBox {
         applyRulesButton.setDisable(!editable);
         applyRulesButton.setVisible(editable);
         applyRulesButton.setManaged(editable);
+
+        addBotButton.setDisable(!editable);
+        addBotButton.setVisible(editable);
+        addBotButton.setManaged(editable);
+
+        kickSelectedButton.setDisable(!editable || selectedPlayerUsername() == null);
+        kickSelectedButton.setVisible(editable);
+        kickSelectedButton.setManaged(editable);
 
         roundCountField.setEditable(editable);
         deckCountField.setEditable(editable);
@@ -202,16 +236,19 @@ public class RoomView extends VBox {
             readyButton.setVisible(true);
             readyButton.setManaged(true);
             readyButton.setDisable(true);
+            updateActionButtons();
             return;
         }
 
         List<String> rows = new ArrayList<>();
         User[] players = room.players();
+        java.util.Set<String> readyPlayers = room.readyPlayers() == null ? new java.util.HashSet<>() : room.readyPlayers();
         for (int i = 0; i < players.length; i++) {
             User user = players[i];
             String hostMarker = i == 0 ? " [HOST]" : "";
-            String readyMarker = gameModel != null && gameModel.isPlayerReady(user.username()) ? " [READY]" : "";
-            rows.add(user.username() + " (" + user.ipAddress() + ")" + hostMarker + readyMarker);
+            String botMarker = "BOT".equalsIgnoreCase(user.ipAddress()) ? " [BOT]" : "";
+            String readyMarker = readyPlayers.contains(user.username()) ? " [READY]" : "";
+            rows.add(user.username() + " (" + user.ipAddress() + ")" + hostMarker + botMarker + readyMarker);
         }
         displayPlayers.setAll(rows);
 
@@ -224,6 +261,8 @@ public class RoomView extends VBox {
         boolean host = players.length > 0
                 && currentUsername != null
                 && currentUsername.equals(players[0].username());
+        currentUsernameContext = currentUsername;
+        currentHostContext = host;
         setRuleControlsEditable(host);
 
         // Ready button for all players
@@ -238,11 +277,40 @@ public class RoomView extends VBox {
             readyButton.setText("Ready");
         }
 
+        leaveRoomButton.setDisable(false);
+        leaveRoomButton.setVisible(true);
+        leaveRoomButton.setManaged(true);
+
+        updateActionButtons();
+
         if (endpoint == null || endpoint.isBlank()) {
             roomHeaderLabel.setText("Room UI");
         } else {
             roomHeaderLabel.setText("Room UI (" + endpoint + ")");
         }
+    }
+
+    private void updateActionButtons() {
+        String selectedUsername = selectedPlayerUsername();
+        boolean canKick = currentHostContext && selectedUsername != null && !selectedUsername.equals(currentUsernameContext);
+        addBotButton.setDisable(!currentHostContext);
+        addBotButton.setVisible(currentHostContext);
+        addBotButton.setManaged(currentHostContext);
+        kickSelectedButton.setDisable(!canKick);
+        kickSelectedButton.setVisible(currentHostContext);
+        kickSelectedButton.setManaged(currentHostContext);
+    }
+
+    private String selectedPlayerUsername() {
+        String selectedItem = playersList.getSelectionModel().getSelectedItem();
+        if (selectedItem == null || selectedItem.isBlank()) {
+            return null;
+        }
+        int separatorIndex = selectedItem.indexOf(" (");
+        if (separatorIndex <= 0) {
+            return selectedItem;
+        }
+        return selectedItem.substring(0, separatorIndex);
     }
 
     /** Populates editable controls from a settings object. */
