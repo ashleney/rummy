@@ -31,8 +31,7 @@ To launch the game on Windows, run
 - New gui buttons to add a bot to an existing room as host and a button in the home screen to open and view a log file 
   - avoid code duplication
 - nontrivial public functions should have javadoc. Must be nontrivial, most are trivial
-- room UI shouldn't even have an apply rules button for non-hosts
-- players cannot see who is ready, only locally if their button is greyed out
+- players cannot see who is ready, only locally if their button is greyed out (deep rooted issue, don't bother yet)
 
 ## Documentation
 

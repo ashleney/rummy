@@ -153,50 +153,33 @@ public class RoomView extends VBox {
 
     /** Enables or disables host-editable rule controls. */
     public void setRuleControlsEditable(boolean editable) {
-        presetComboBox.setDisable(false);
-        applyPresetButton.setDisable(false);
-        applyRulesButton.setDisable(false);
+        // Show/hide preset controls based on host status
+        presetComboBox.setDisable(!editable);
+        applyPresetButton.setDisable(!editable);
+        presetComboBox.setVisible(editable);
+        presetComboBox.setManaged(editable);
+        applyPresetButton.setVisible(editable);
+        applyPresetButton.setManaged(editable);
 
-        presetComboBox.setMouseTransparent(!editable);
-        applyPresetButton.setMouseTransparent(!editable);
-        applyRulesButton.setMouseTransparent(!editable);
-        presetComboBox.setFocusTraversable(editable);
-        applyPresetButton.setFocusTraversable(editable);
-        applyRulesButton.setFocusTraversable(editable);
+        // Show/hide rules controls based on host status
+        applyRulesButton.setDisable(!editable);
+        applyRulesButton.setVisible(editable);
+        applyRulesButton.setManaged(editable);
 
         roundCountField.setEditable(editable);
         deckCountField.setEditable(editable);
         jokerCountField.setEditable(editable);
         cardsPerPlayerField.setEditable(editable);
         seedField.setEditable(editable);
-        roundCountField.setMouseTransparent(!editable);
-        deckCountField.setMouseTransparent(!editable);
-        jokerCountField.setMouseTransparent(!editable);
-        cardsPerPlayerField.setMouseTransparent(!editable);
-        seedField.setMouseTransparent(!editable);
-        roundCountField.setFocusTraversable(editable);
-        deckCountField.setFocusTraversable(editable);
-        jokerCountField.setFocusTraversable(editable);
-        cardsPerPlayerField.setFocusTraversable(editable);
-        seedField.setFocusTraversable(editable);
-
-        canDrawFromDiscardField.setDisable(false);
-        mustUseDrawnDiscardField.setDisable(false);
-        canReuseJokerField.setDisable(false);
         minInitialMeldPointsField.setEditable(editable);
-        requirePureSequenceField.setDisable(false);
         requiredSequencesField.setEditable(editable);
         requiredPureSequencesField.setEditable(editable);
-        mustDiscardToWinField.setDisable(false);
 
-        canDrawFromDiscardField.setMouseTransparent(!editable);
-        mustUseDrawnDiscardField.setMouseTransparent(!editable);
-        canReuseJokerField.setMouseTransparent(!editable);
-        requirePureSequenceField.setMouseTransparent(!editable);
-        mustDiscardToWinField.setMouseTransparent(!editable);
-        minInitialMeldPointsField.setMouseTransparent(!editable);
-        requiredSequencesField.setMouseTransparent(!editable);
-        requiredPureSequencesField.setMouseTransparent(!editable);
+        canDrawFromDiscardField.setDisable(!editable);
+        mustUseDrawnDiscardField.setDisable(!editable);
+        canReuseJokerField.setDisable(!editable);
+        requirePureSequenceField.setDisable(!editable);
+        mustDiscardToWinField.setDisable(!editable);
 
         canDrawFromDiscardField.setFocusTraversable(editable);
         mustUseDrawnDiscardField.setFocusTraversable(editable);
