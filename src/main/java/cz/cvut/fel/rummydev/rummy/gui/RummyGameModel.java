@@ -12,6 +12,8 @@ import cz.cvut.fel.rummydev.rummy.net.LanClient;
 import cz.cvut.fel.rummydev.rummy.net.LanDiscoveredRoom;
 import cz.cvut.fel.rummydev.rummy.net.LanDiscoveryService;
 import cz.cvut.fel.rummydev.rummy.net.LanServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -34,6 +36,7 @@ import java.util.function.Consumer;
  * Uses composition with core and net classes, providing a single source of truth for GUI state.
  */
 public class RummyGameModel {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RummyGameModel.class);
     private static final int BASE_PORT = 23174;
     private static final int MAX_PORT = 65535;
 
@@ -58,6 +61,7 @@ public class RummyGameModel {
     // Event listeners
     private Consumer<String> onLog;
     private Consumer<String> onErrorLog;
+    private Consumer<Event> onEventLog;
 
     /** Creates the GUI model and initializes observable state containers. */
     public RummyGameModel() {
@@ -103,6 +107,11 @@ public class RummyGameModel {
     /** Sets an application error-log callback for persisted log output. */
     public void setOnErrorLog(Consumer<String> onErrorLog) {
         this.onErrorLog = onErrorLog;
+    }
+
+    /** Sets a callback for logging game events. */
+    public void setOnEventLog(Consumer<Event> onEventLog) {
+        this.onEventLog = onEventLog;
     }
 
     /** Stops networking/discovery and releases resources held by model. */
@@ -543,14 +552,14 @@ public class RummyGameModel {
     }
 
     private void log(String message) {
-        System.out.println("[RummyGameModel] " + message);
+        LOGGER.info("{}", message);
         if (onLog != null) {
             onLog.accept(message);
         }
     }
 
     private void errorLog(String message) {
-        System.err.println("[RummyGameModel] " + message);
+        LOGGER.error("{}", message);
         if (onErrorLog != null) {
             onErrorLog.accept(message);
         }
@@ -561,6 +570,9 @@ public class RummyGameModel {
             ObjectMapper mapper = new ObjectMapper();
             String json = mapper.writeValueAsString(event);
             log(direction + ": " + json);
+            if (onEventLog != null) {
+                onEventLog.accept(event);
+            }
         } catch (Exception e) {
             String eventType = event.getClass().getSimpleName();
             log(eventType + " " + direction + " (JSON serialization failed)");

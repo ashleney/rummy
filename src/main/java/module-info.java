@@ -6,6 +6,8 @@ module cz.cvut.fel.rummydev.rummy_semproj {
     requires org.kordamp.ikonli.javafx;
     requires org.kordamp.bootstrapfx.core;
     requires com.fasterxml.jackson.databind;
+    requires org.slf4j;
+    requires ch.qos.logback.classic;
     requires static org.jetbrains.annotations;
     
     exports cz.cvut.fel.rummydev.rummy.core;

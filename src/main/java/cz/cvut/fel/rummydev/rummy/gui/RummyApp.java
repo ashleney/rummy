@@ -1,21 +1,26 @@
 package cz.cvut.fel.rummydev.rummy.gui;
 
+import cz.cvut.fel.rummydev.rummy.core.Event;
 import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import org.slf4j.LoggerFactory;
 
-import java.awt.Desktop;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.io.File;
 
 
 public class RummyApp extends Application {
@@ -31,24 +36,30 @@ public class RummyApp extends Application {
     private RummyGameModel gameModel;
     private RummyConfigStore configStore;
     private RummyConfigStore.AppConfig appConfig;
-    private final Path logFilePath = Paths.get(System.getProperty("user.home"), "rummy-semproj.log");
+    private final Path logDirectory = Paths.get(System.getProperty("user.home"), "rummy");
+    private final Path logFilePath = logDirectory.resolve("rummy-" + LocalDate.now().format(DateTimeFormatter.ISO_DATE) + ".log");
+    private final Path eventLogFilePath = logDirectory.resolve("rummy-" + LocalDate.now().format(DateTimeFormatter.ISO_DATE) + ".jsonl");
 
     @Override
     /** Initializes scenes, binds model callbacks, and starts discovery on app launch. */
     public void start(Stage stage) {
         primaryStage = stage;
-        gameModel = new RummyGameModel();
         configStore = new RummyConfigStore();
-        gameModel.setOnLog(message -> appendLogLine("[RummyGameModel] " + message));
-        gameModel.setOnErrorLog(message -> appendLogLine("[RummyGameModel][ERROR] " + message));
-
-        String fallbackUsername = gameModel.generateUsername();
+        String fallbackUsername = generateFallbackUsername();
         try {
             appConfig = configStore.loadOrCreateDefaults(fallbackUsername);
         } catch (IOException exception) {
             appConfig = RummyConfigStore.AppConfig.defaults(fallbackUsername);
-            log("Failed to load config, using defaults: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+            logger().warn("Failed to load config, using defaults", exception);
         }
+
+        System.setProperty("rummy.log.level", appConfig.logLevel());
+        System.setProperty("rummy.log.file", logFilePath.toString());
+
+        gameModel = new RummyGameModel();
+        gameModel.setOnLog(message -> logger().info("{}", message));
+        gameModel.setOnErrorLog(message -> logger().error("{}", message));
+        gameModel.setOnEventLog(this::appendEventLog);
 
         gameModel.setLastRuleset(appConfig.lastRuleset());
 
@@ -99,7 +110,7 @@ public class RummyApp extends Application {
         stage.show();
 
         gameModel.startDiscovery();
-        log("Started application");
+        logger().info("Started application");
 
         // Listen to room updates and switch to room scene
         gameModel.lastAnnouncedRoom.addListener((obs, oldVal, newVal) -> {
@@ -142,41 +153,98 @@ public class RummyApp extends Application {
     }
 
     private void log(String message) {
-        System.out.println("[RummyApp] " + message);
-        appendLogLine("[RummyApp] " + message);
+        logger().info("{}", message);
     }
 
-    private void appendLogLine(String message) {
-        String line = LocalDateTime.now().format(LOG_TIMESTAMP) + " " + message + System.lineSeparator();
+    private void appendEventLog(Event event) {
         try {
-            Files.writeString(logFilePath, line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.createDirectories(logDirectory);
+            String jsonLine = Event.write(event) + System.lineSeparator();
+            Files.writeString(eventLogFilePath, jsonLine, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException exception) {
-            System.err.println("[RummyApp] Failed to append log file: " + exception.getMessage());
+            logger().error("Failed to append event log", exception);
         }
     }
 
     private void openLogFile() {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Select a Game Log File to Replay");
         try {
-            Files.createDirectories(logFilePath.getParent());
-            if (!Files.exists(logFilePath)) {
-                Files.writeString(logFilePath, "", StandardCharsets.UTF_8, StandardOpenOption.CREATE);
-            }
-            if (!Desktop.isDesktopSupported()) {
-                log("Desktop file opening is not supported on this platform.");
+            Files.createDirectories(logDirectory);
+        } catch (IOException exception) {
+            log("Failed to prepare log directory: " + exception.getMessage());
+            return;
+        }
+        fileChooser.setInitialDirectory(logDirectory.toFile());
+        fileChooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("JSON Event Logs (*.jsonl)", "*.jsonl"),
+                new FileChooser.ExtensionFilter("All Files (*.*)", "*.*")
+        );
+
+        File selectedFile = fileChooser.showOpenDialog(primaryStage);
+        if (selectedFile == null) {
+            logger().info("No log file selected");
+            return;
+        }
+
+        try {
+            List<Event> events = loadEventsFromLogFile(selectedFile.toPath());
+            if (events.isEmpty()) {
+                log("No valid events found in log file");
                 return;
             }
-            Desktop.getDesktop().open(logFilePath.toFile());
+
+            ReplayView replayView = new ReplayView(events);
+            Scene replayScene = new Scene(replayView);
+            Stage replayStage = new Stage();
+            replayStage.setTitle("Game Replay - " + selectedFile.getName());
+            replayStage.setScene(replayScene);
+            replayStage.setWidth(1200);
+            replayStage.setHeight(800);
+            replayStage.show();
+            logger().info("Loaded {} events from {}", events.size(), selectedFile.getName());
         } catch (IOException exception) {
-            log("Failed to open log file: " + exception.getMessage());
+            logger().error("Failed to load log file", exception);
         }
     }
 
+    private List<Event> loadEventsFromLogFile(Path filePath) throws IOException {
+        List<Event> events = new ArrayList<>();
+        List<String> lines = Files.readAllLines(filePath, StandardCharsets.UTF_8);
+
+        for (String line : lines) {
+            line = line.trim();
+            if (line.isEmpty() || !line.startsWith("{")) {
+                continue; // Skip empty lines and timestamped log messages
+            }
+            try {
+                Event event = Event.read(line);
+                events.add(event);
+            } catch (Exception e) {
+                logger().warn("Skipped invalid event line", e);
+            }
+        }
+
+        int firstRoundStart = -1;
+        for (int i = 0; i < events.size(); i++) {
+            if (events.get(i) instanceof Event.StartRound) {
+                firstRoundStart = i;
+                break;
+            }
+        }
+        if (firstRoundStart > 0) {
+            events = new ArrayList<>(events.subList(firstRoundStart, events.size()));
+        }
+
+        return events;
+    }
+
     private void persistUsername(String username) {
-        appConfig = new RummyConfigStore.AppConfig(username, appConfig.lastRuleset());
+        appConfig = new RummyConfigStore.AppConfig(username, appConfig.lastRuleset(), appConfig.logLevel());
         try {
             configStore.save(appConfig);
         } catch (IOException exception) {
-            log("Failed to save config: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+            logger().error("Failed to save config", exception);
         }
     }
 
@@ -185,12 +253,32 @@ public class RummyApp extends Application {
                 ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
                 : ruleset;
         gameModel.setLastRuleset(lastRuleset);
-        appConfig = new RummyConfigStore.AppConfig(appConfig.username(), lastRuleset);
+        appConfig = new RummyConfigStore.AppConfig(appConfig.username(), lastRuleset, appConfig.logLevel());
         try {
             configStore.save(appConfig);
         } catch (IOException exception) {
-            log("Failed to save config: " + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+            logger().error("Failed to save config", exception);
         }
+    }
+
+    private org.slf4j.Logger logger() {
+        return LoggerFactory.getLogger(RummyApp.class);
+    }
+
+    private String generateFallbackUsername() {
+        String[] adjectives = {
+                "Swift", "Brave", "Clever", "Witty", "Nimble", "Bold", "Calm", "Lucky",
+                "Merry", "Shiny", "Quiet", "Gentle", "Bright", "Cool", "Rapid", "Tidy"
+        };
+        String[] nouns = {
+                "Fox", "Otter", "Eagle", "Panda", "Wolf", "Hawk", "Lynx", "Raven",
+                "Turtle", "Falcon", "Badger", "Tiger", "Swan", "Viper", "Orca", "Koala"
+        };
+        java.util.concurrent.ThreadLocalRandom random = java.util.concurrent.ThreadLocalRandom.current();
+        String adjective = adjectives[random.nextInt(adjectives.length)];
+        String noun = nouns[random.nextInt(nouns.length)];
+        int randomNumber = random.nextInt(1, 100);
+        return adjective + noun + randomNumber;
     }
 
     @Override

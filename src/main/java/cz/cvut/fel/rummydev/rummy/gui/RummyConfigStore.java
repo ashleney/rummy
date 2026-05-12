@@ -15,6 +15,7 @@ public final class RummyConfigStore {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String DEFAULT_DIR = ".rummy";
     private static final String DEFAULT_FILE = "config.json";
+    private static final String DEFAULT_LOG_LEVEL = "INFO";
 
     private final Path configPath;
 
@@ -50,6 +51,7 @@ public final class RummyConfigStore {
         ObjectNode root = MAPPER.createObjectNode();
         root.put("username", config.username());
         root.set("lastRuleset", MAPPER.valueToTree(config.lastRuleset()));
+        root.put("logLevel", config.logLevel());
 
         byte[] payload = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(root);
         Files.write(
@@ -100,10 +102,19 @@ public final class RummyConfigStore {
             }
         }
 
-        return new AppConfig(username, lastRuleset);
+        String logLevel = DEFAULT_LOG_LEVEL;
+        JsonNode logLevelNode = root.get("logLevel");
+        if (logLevelNode != null && logLevelNode.isTextual()) {
+            String value = logLevelNode.asText().trim();
+            if (!value.isEmpty()) {
+                logLevel = value.toUpperCase();
+            }
+        }
+
+        return new AppConfig(username, lastRuleset, logLevel);
     }
 
-    public record AppConfig(String username, RoomSettings lastRuleset) {
+    public record AppConfig(String username, RoomSettings lastRuleset, String logLevel) {
         public AppConfig {
             if (username == null || username.trim().isEmpty()) {
                 throw new IllegalArgumentException("username must not be blank");
@@ -111,10 +122,15 @@ public final class RummyConfigStore {
             if (lastRuleset == null) {
                 lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
             }
+            if (logLevel == null || logLevel.trim().isEmpty()) {
+                logLevel = DEFAULT_LOG_LEVEL;
+            } else {
+                logLevel = logLevel.trim().toUpperCase();
+            }
         }
 
         public static AppConfig defaults(String fallbackUsername) {
-            return new AppConfig(fallbackUsername, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null));
+            return new AppConfig(fallbackUsername, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null), DEFAULT_LOG_LEVEL);
         }
     }
 }

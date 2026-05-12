@@ -26,6 +26,7 @@ public class Game {
     private final int maxPlayers;
     private RoomSettings roomSettings;
     private boolean gameInProgress;
+    private int completedRounds;
     private @Nullable String roomOwnerUsername;
     private java.util.Set<String> readyPlayers;
     private java.util.Set<String> botPlayers;
@@ -40,6 +41,7 @@ public class Game {
         this.roomPlayers = new ArrayList<>();
         this.roomSettings = null;
         this.gameInProgress = false;
+        this.completedRounds = 0;
         this.state = new State(null);
         this.log = new ArrayList<>();
         this.roomOwnerUsername = null;
@@ -341,6 +343,7 @@ public class Game {
         
         this.roomSettings = settings;
         this.gameInProgress = true;
+        this.completedRounds = 0;
         this.botHands = new HashMap<>();
         
         // Create Start event
@@ -358,29 +361,40 @@ public class Game {
             events.get(user.username()).add(Event.anonymize(startEvent, playerId));
         }
         
-        // Create initial draw for each player
-        Card[][] initialDraw = dealInitialCards(deck, users.length, settings.cardsPerPlayer());
-        Event.StartRound startRoundEvent = new Event.StartRound(initialDraw, 0);
+        startRound(deck, events, 0);
+        
+        return events;
+    }
+
+    private void startRound(Deck deck, Map<String, List<Event>> events, int dealerId) {
+        if (state.players == null) {
+            return;
+        }
+
+        state.deck = deck;
+        state.discardPile = new Pile();
+        state.melds = new Meld[0];
+
+        Card[][] initialDraw = dealInitialCards(deck, state.players.length, roomSettings.cardsPerPlayer());
+        Event.StartRound startRoundEvent = new Event.StartRound(initialDraw, dealerId);
         log.add(startRoundEvent);
 
-        for (int playerId = 0; playerId < users.length; playerId++) {
-            String username = users[playerId].username();
+        botHands = new HashMap<>();
+        for (int playerId = 0; playerId < state.players.length; playerId++) {
+            String username = state.players[playerId].user().username();
             if (botPlayers.contains(username)) {
                 botHands.put(username, new ArrayList<>(Arrays.asList(initialDraw[playerId])));
             }
         }
-        
-        // Initialize state with StartRound event
+
         state.processEvent(startRoundEvent);
-        
-        // Send anonymized StartRound to each player
+
         for (Player player : state.players) {
             String username = player.user().username();
+            events.computeIfAbsent(username, ignored -> new ArrayList<>());
             events.get(username).add(Event.anonymize(startRoundEvent, player.playerId()));
             events.get(username).add(new Event.ChatMessage("SYSTEM", "Round started.", true));
         }
-        
-        return events;
     }
 
     /// Deal initial cards to players from the deck
@@ -474,7 +488,15 @@ public class Game {
                     events.get(player.user().username()).add(endRoundEvent);
                     events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Round ended: " + endRoundEvent.reason(), true));
                 }
-                gameInProgress = false;
+                if (!startNextRound(events)) {
+                    gameInProgress = false;
+                    Event.End endEvent = new Event.End();
+                    log.add(endEvent);
+                    for (Player player : state.players) {
+                        events.get(player.user().username()).add(endEvent);
+                        events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Game ended.", true));
+                    }
+                }
                 return modifiedEvent;
             }
         }
@@ -486,10 +508,35 @@ public class Game {
                 events.get(player.user().username()).add(endRoundEvent);
                 events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Round ended: " + endRoundEvent.reason(), true));
             }
-            gameInProgress = false;
+            if (!startNextRound(events)) {
+                gameInProgress = false;
+                Event.End endEvent = new Event.End();
+                log.add(endEvent);
+                for (Player player : state.players) {
+                    events.get(player.user().username()).add(endEvent);
+                    events.get(player.user().username()).add(new Event.ChatMessage("SYSTEM", "Game ended.", true));
+                }
+            }
         }
 
         return modifiedEvent;
+    }
+
+    private boolean startNextRound(Map<String, List<Event>> events) {
+        if (roomSettings == null || state.players == null) {
+            return false;
+        }
+        if (completedRounds + 1 >= roomSettings.roundCount()) {
+            return false;
+        }
+
+        completedRounds++;
+        int effectiveSeed = roomSettings.seed() != null
+                ? roomSettings.seed() + completedRounds
+                : ThreadLocalRandom.current().nextInt();
+        Deck deck = new Deck(roomSettings.deckCount(), roomSettings.jokerCount(), effectiveSeed);
+        startRound(deck, events, completedRounds % state.players.length);
+        return true;
     }
 
     private void continueBotTurns(Map<String, List<Event>> events) {

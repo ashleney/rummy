@@ -2,6 +2,8 @@ package cz.cvut.fel.rummydev.rummy.net;
 
 import cz.cvut.fel.rummydev.rummy.core.Event;
 import cz.cvut.fel.rummydev.rummy.core.Game;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -22,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class LanServer {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LanServer.class);
     private final Game game;
     private final Set<ClientConnection> connections;
     private final Map<String, ClientConnection> playerConnections;
@@ -202,7 +205,7 @@ public class LanServer {
         try {
             String json = Event.write(event);
             String recipient = connection.username != null ? connection.username : "UNKNOWN";
-            System.out.println("[LanServer] SENT to " + recipient + ": " + json);
+            LOGGER.info("SENT to {}: {}", recipient, json);
 
             synchronized (connection.writer) {
                 connection.writer.write(json);
@@ -237,8 +240,7 @@ public class LanServer {
     }
 
     private static void logError(String message, Exception exception) {
-        System.err.println("[LanServer] " + message + ": "
-                + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+        LOGGER.error(message, exception);
     }
 
     private static final class ClientConnection {

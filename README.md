@@ -17,10 +17,6 @@ To launch the game on Windows, run
 
 ## TODO
 
-- Game logging into a file and the ability to replay client-side
-  - the client only has an anon version, it'll need the server's logs
-- Logging to file with levels (turn on with config)
-  - SLF4J, logback.classic, logback.xml config
 - resolve intellij issues
 - too many redundant null checks, mark nullable as nullable
 - LanDiscoveredRoom shouldn't exist, it should instead be a mapping of ip to announceroom event and a separate mapping for handling ttl

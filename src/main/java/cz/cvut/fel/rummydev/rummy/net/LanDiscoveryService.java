@@ -2,6 +2,8 @@ package cz.cvut.fel.rummydev.rummy.net;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import cz.cvut.fel.rummydev.rummy.core.Event;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -23,6 +25,7 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public final class LanDiscoveryService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LanDiscoveryService.class);
     private static final int DISCOVERY_PORT = 23173;
     private static final long DEFAULT_TTL_MILLIS = 3500;
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -199,8 +202,7 @@ public final class LanDiscoveryService {
     }
 
     private static void logError(String message, Exception exception) {
-        System.err.println("[LanDiscoveryService] " + message + ": "
-                + exception.getClass().getSimpleName() + " - " + exception.getMessage());
+        LOGGER.error(message, exception);
     }
 
     private static String writeAnnouncement(Event.AnnounceRoom room) throws IOException {

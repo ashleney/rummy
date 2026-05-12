@@ -5,6 +5,8 @@ import cz.cvut.fel.rummydev.rummy.core.Event;
 import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import cz.cvut.fel.rummydev.rummy.core.State;
 import cz.cvut.fel.rummydev.rummy.core.User;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.BufferedReader;
@@ -17,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 public class LanClient {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LanClient.class);
     private final String username;
     private final State state;
     private volatile boolean connected;
@@ -88,7 +91,7 @@ public class LanClient {
         }
         try {
             String json = Event.writeClientMessage(username, event);
-            System.out.println("[LanClient] SENT: " + json);
+            LOGGER.info("SENT: {}", json);
             activeWriter.write(json);
             activeWriter.newLine();
             activeWriter.flush();
@@ -121,9 +124,9 @@ public class LanClient {
                 }
             }
         } catch (IOException e) {
-            System.err.println("[LanClient] Receive loop stopped: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            LOGGER.warn("Receive loop stopped", e);
         } catch (RuntimeException e) {
-            System.err.println("[LanClient] Receive loop failed: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            LOGGER.error("Receive loop failed", e);
         } finally {
             disconnect();
         }
