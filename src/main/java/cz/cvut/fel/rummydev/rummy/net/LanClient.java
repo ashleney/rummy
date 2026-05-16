@@ -1,10 +1,7 @@
 package cz.cvut.fel.rummydev.rummy.net;
 
-import cz.cvut.fel.rummydev.rummy.core.Card;
 import cz.cvut.fel.rummydev.rummy.core.Event;
-import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import cz.cvut.fel.rummydev.rummy.core.State;
-import cz.cvut.fel.rummydev.rummy.core.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.jetbrains.annotations.Nullable;
@@ -16,6 +13,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 public class LanClient {
@@ -55,8 +53,8 @@ public class LanClient {
         this.connected = true;
 
         this.receiveThread = new Thread(this::receiveLoop, "lan-client-receive-" + username);
-        this.receiveThread.setDaemon(true);
-        this.receiveThread.start();
+        Objects.requireNonNull(this.receiveThread).setDaemon(true);
+        Objects.requireNonNull(this.receiveThread).start();
     }
 
     /** Disconnects from server and releases socket resources. */
@@ -64,7 +62,7 @@ public class LanClient {
         connected = false;
         if (socket != null) {
             try {
-                socket.close();
+                Objects.requireNonNull(socket).close();
             } catch (IOException ignored) {
             }
         }
@@ -115,7 +113,7 @@ public class LanClient {
     private void receiveLoop() {
         try {
             String line;
-            while (connected && reader != null && (line = reader.readLine()) != null) {
+            while (connected && reader != null && (line = Objects.requireNonNull(reader).readLine()) != null) {
                 Event event = Event.read(line);
                 Event processed = state.processEvent(event);
                 Consumer<Event> callback = onEventReceived;

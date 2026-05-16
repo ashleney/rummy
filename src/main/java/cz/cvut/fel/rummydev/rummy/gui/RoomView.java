@@ -27,8 +27,6 @@ public class RoomView extends VBox {
     public final Label roomHeaderLabel;
     private final ListView<String> playersList;
     public final Label currentPresetLabel;
-    private final VBox playersPane;
-    private final VBox rulesPane;
 
     private final ComboBox<RoomSettings.RummyVariant> presetComboBox;
     private final Button applyPresetButton;
@@ -76,7 +74,7 @@ public class RoomView extends VBox {
         playersList.setMinHeight(260);
         playersList.setMaxHeight(Double.MAX_VALUE);
 
-        playersPane = new VBox(8, listLabel, playersList);
+        VBox playersPane = new VBox(8, listLabel, playersList);
         playersPane.setAlignment(Pos.TOP_LEFT);
         VBox.setVgrow(playersList, Priority.ALWAYS);
         playersPane.setPrefWidth(260);
@@ -151,7 +149,7 @@ public class RoomView extends VBox {
 
         playersList.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> updateActionButtons());
 
-            rulesPane = new VBox(8,
+        VBox rulesPane = new VBox(8,
                 rulesLabel,
                 currentPresetLabel,
                 selectPresetLabel,
@@ -159,7 +157,7 @@ public class RoomView extends VBox {
                 form,
                 new HBox(8, applyRulesButton, readyButton),
                 new HBox(8, leaveRoomButton, addBotButton, kickSelectedButton)
-            );
+        );
             rulesPane.setAlignment(Pos.TOP_LEFT);
             VBox.setVgrow(form, Priority.ALWAYS);
             rulesPane.setPrefWidth(360);

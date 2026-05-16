@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +26,6 @@ public class RummyApp extends Application {
     private static final DateTimeFormatter LOG_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private Stage primaryStage;
-    private Scene homeScene;
     private Scene roomScene;
     private Scene gameScene;
     private HomeView homeView;
@@ -79,7 +77,7 @@ public class RummyApp extends Application {
 
         roomView = new RoomView();
         roomView.onApplyPreset = variant -> {
-            RoomSettings ruleset = RoomSettings.forVariant(variant, 1, (Integer) null);
+            RoomSettings ruleset = RoomSettings.forVariant(variant, 1, null);
             persistLastRuleset(ruleset);
             gameModel.applyPreset(variant);
         };
@@ -101,7 +99,7 @@ public class RummyApp extends Application {
         gameView.onChatSend = message -> gameModel.sendChat(message);
         gameView.bindChatMessages(gameModel.chatMessages);
 
-        homeScene = new Scene(homeView, 520, 380);
+        Scene homeScene = new Scene(homeView, 520, 380);
         roomScene = new Scene(roomView);
         gameScene = new Scene(gameView);
 
@@ -214,7 +212,7 @@ public class RummyApp extends Application {
 
         for (String line : lines) {
             line = line.trim();
-            if (line.isEmpty() || !line.startsWith("{")) {
+            if (!line.startsWith("{")) {
                 continue; // Skip empty lines and timestamped log messages
             }
             try {
@@ -250,7 +248,7 @@ public class RummyApp extends Application {
 
     private void persistLastRuleset(RoomSettings ruleset) {
         RoomSettings lastRuleset = ruleset == null
-                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
+                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null)
                 : ruleset;
         gameModel.setLastRuleset(lastRuleset);
         appConfig = new RummyConfigStore.AppConfig(appConfig.username(), lastRuleset, appConfig.logLevel());

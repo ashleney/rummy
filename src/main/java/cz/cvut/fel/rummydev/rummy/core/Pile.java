@@ -20,7 +20,7 @@ public class Pile {
         if (cards.isEmpty()) {
             throw new IllegalStateException("Pile is empty");
         }
-        return cards.remove(cards.size() - 1);
+        return cards.removeLast();
     }
 
     /** Returns the current top card without removing it; throws IllegalStateException if the pile is empty. */
@@ -28,7 +28,7 @@ public class Pile {
         if (cards.isEmpty()) {
             throw new IllegalStateException("Pile is empty");
         }
-        return cards.get(cards.size() - 1);
+        return cards.getLast();
     }
 
     /** Returns true when the pile has no cards. */

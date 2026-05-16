@@ -49,7 +49,7 @@ public class RummyGameModel {
     private final LanDiscoveryService discoveryService = new LanDiscoveryService();
     private volatile LanServer localServer;
     private volatile LanClient localClient;
-    private volatile RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
+    private volatile RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
 
     // Observable properties exposed to views
     public final ObservableList<LanDiscoveredRoom> discoveredServers = FXCollections.observableArrayList();
@@ -70,7 +70,7 @@ public class RummyGameModel {
     /** Sets last-used ruleset applied automatically when hosting a new room. */
     public void setLastRuleset(RoomSettings ruleset) {
         this.lastRuleset = ruleset == null
-                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null)
+                ? RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null)
                 : ruleset;
     }
 
@@ -157,7 +157,7 @@ public class RummyGameModel {
             LanClient client = null;
             try {
                 Platform.runLater(chatMessages::clear);
-                final LanServer finalServer = server = startServerOnAvailablePort(BASE_PORT);
+                final LanServer finalServer = server = startServerOnAvailablePort();
                 discoveryService.startBroadcasting(
                         finalServer::port,
                         () -> new Event.AnnounceRoom(
@@ -475,7 +475,7 @@ public class RummyGameModel {
     private void handleEventReceived(Event event) {
         try {
             // Log raw event
-            logEvent("RECEIVED", event);
+            logEvent(event);
 
             if (event instanceof Event.AnnounceRoom announceRoom) {
                 Platform.runLater(() -> {
@@ -508,16 +508,16 @@ public class RummyGameModel {
                 });
             }
 
-            if (event instanceof Event.ChatMessage chatMessage) {
+            if (event instanceof Event.ChatMessage(String senderUsername, String message, boolean system)) {
                 Platform.runLater(() -> {
-                    String prefix = chatMessage.system() ? "[SYSTEM] " : "[" + chatMessage.senderUsername() + "] ";
-                    chatMessages.add(prefix + chatMessage.message());
+                    String prefix = system ? "[SYSTEM] " : "[" + senderUsername + "] ";
+                    chatMessages.add(prefix + message);
                 });
                 return;
             }
 
-            if (event instanceof Event.InvalidEventRejected rejected) {
-                log("Server rejected event: " + rejected.reason());
+            if (event instanceof Event.InvalidEventRejected(String reason)) {
+                log("Server rejected event: " + reason);
             }
         } catch (RuntimeException exception) {
             errorLog(summarizeException("Failed while handling incoming event", exception));
@@ -535,7 +535,6 @@ public class RummyGameModel {
     private void updateRoomUi() {
         Event.AnnounceRoom room = lastAnnouncedRoom.get();
         if (room == null) {
-            return;
         }
     }
 
@@ -565,22 +564,22 @@ public class RummyGameModel {
         }
     }
 
-    private void logEvent(String direction, Event event) {
+    private void logEvent(Event event) {
         try {
             ObjectMapper mapper = new ObjectMapper();
             String json = mapper.writeValueAsString(event);
-            log(direction + ": " + json);
+            log("RECEIVED" + ": " + json);
             if (onEventLog != null) {
                 onEventLog.accept(event);
             }
         } catch (Exception e) {
             String eventType = event.getClass().getSimpleName();
-            log(eventType + " " + direction + " (JSON serialization failed)");
+            log(eventType + " " + "RECEIVED" + " (JSON serialization failed)");
         }
     }
 
-    private LanServer startServerOnAvailablePort(int startPort) throws IOException {
-        for (int port = startPort; port <= MAX_PORT; port++) {
+    private LanServer startServerOnAvailablePort() throws IOException {
+        for (int port = RummyGameModel.BASE_PORT; port <= MAX_PORT; port++) {
             LanServer candidate = new LanServer(new Game(4));
             try {
                 candidate.start(port);
@@ -594,7 +593,7 @@ public class RummyGameModel {
                 throw ioException;
             }
         }
-        throw new IOException("No available port found from " + startPort + " to " + MAX_PORT);
+        throw new IOException("No available port found from " + RummyGameModel.BASE_PORT + " to " + MAX_PORT);
     }
 
     private LanClient connectAndJoinLocalRoom(int serverPort, String username) throws IOException {

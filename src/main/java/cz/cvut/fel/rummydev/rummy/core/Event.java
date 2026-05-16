@@ -85,24 +85,24 @@ public sealed interface Event {
     /// Client message wrapper for LAN transport.
     record ClientMessage(String senderUsername, Event event) {}
 
-    public static String writeClientMessage(String senderUsername, Event event) throws IOException {
+    static String writeClientMessage(String senderUsername, Event event) throws IOException {
         return MAPPER.writeValueAsString(new ClientMessage(senderUsername, event));
     }
 
-    public static ClientMessage readClientMessage(String json) throws IOException {
+    static ClientMessage readClientMessage(String json) throws IOException {
         return MAPPER.readValue(json, ClientMessage.class);
     }
 
-    public static String write(Event event) throws IOException {
+    static String write(Event event) throws IOException {
         return MAPPER.writeValueAsString(event);
     }
 
-    public static Event read(String json) throws IOException {
+    static Event read(String json) throws IOException {
         return MAPPER.readValue(json, Event.class);
     }
 
     /** Returns an event view with hidden information redacted for the specified player. */
-    public static Event anonymize(Event abstractEvent, int playerId) {
+    static Event anonymize(Event abstractEvent, int playerId) {
         return switch (abstractEvent) {
             case AnnounceRoom event -> event;
             case JoinRoom event -> event;

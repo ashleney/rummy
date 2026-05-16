@@ -11,10 +11,7 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -216,13 +213,7 @@ public final class LanDiscoveryService {
     private ArrayList<LanDiscoveredRoom> snapshotRooms() {
         Map<String, LanDiscoveredRoom> copy = new LinkedHashMap<>(discoveredRoomsByKey);
         ArrayList<LanDiscoveredRoom> rooms = new ArrayList<>(copy.values());
-        rooms.sort((left, right) -> {
-            int byIp = left.hostIp().compareTo(right.hostIp());
-            if (byIp != 0) {
-                return byIp;
-            }
-            return Integer.compare(left.port(), right.port());
-        });
+        rooms.sort(Comparator.comparing(LanDiscoveredRoom::hostIp).thenComparingInt(LanDiscoveredRoom::port));
         return rooms;
     }
 }

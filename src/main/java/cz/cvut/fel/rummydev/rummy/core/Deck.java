@@ -5,11 +5,11 @@ import java.util.Collections;
 import java.util.Random;
 
 public class Deck {
-    ArrayList<Card> cards;
+    final ArrayList<Card> cards;
 
     /** Creates and shuffles a deck set with the given deck/joker counts and seed. */
     public Deck(int deckCount, int jokerCount, int seed) {
-        this.cards = new ArrayList<Card>(deckCount * 52 + jokerCount);
+        this.cards = new ArrayList<>(deckCount * 52 + jokerCount);
         for (int i = 0; i < deckCount; i++) {
             for (Card.Suit suit : Card.Suit.values()) {
                 for (Card.Rank rank : Card.Rank.values()) {
@@ -39,11 +39,13 @@ public class Deck {
         if (cards.isEmpty()) {
             throw new IllegalStateException("Deck is empty");
         }
-        return cards.remove(cards.size() - 1);
+        return cards.removeLast();
     }
 
-    /** Removes the first matching card from the deck and returns whether removal succeeded. */
-    public boolean removeCard(Card card) {
-        return cards.remove(card);
+    /**
+     * Removes the first matching card from the deck and returns whether removal succeeded.
+     */
+    public void removeCard(Card card) {
+        cards.remove(card);
     }
 }

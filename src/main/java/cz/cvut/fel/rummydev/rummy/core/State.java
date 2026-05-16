@@ -20,6 +20,7 @@ public class State {
     Player[] players;
     RoomSettings settings;
     @Nullable
+    final
     String selfUsername;
     @Nullable
     Integer selfPlayerId;
@@ -31,7 +32,7 @@ public class State {
     boolean currentPlayerHasDrawnThisTurn;
     boolean roundStarted;
     Meld[] melds;
-    Set<String> readyPlayers;
+    final Set<String> readyPlayers;
 
     /** Creates mutable round state optionally bound to a local username. */
     public State(@Nullable String selfUsername) {
@@ -57,15 +58,11 @@ public class State {
             return "Round not started";
         }
         return switch (abstractEvent) {
-        case Event.AnnounceRoom _ -> "Server-only event type";
-        case Event.JoinRoom _ -> "Server-only event type";
-        case Event.AddBot _ -> "Server-only event type";
-        case Event.RemovePlayer _ -> "Server-only event type";
-        case Event.EditSettings _ -> "Server-only event type";
-        case Event.AnnounceReady _ -> "Server-only event type";
-        case Event.Start _ -> "Server-only event type";
-        case Event.StartRound _ -> "Server-only event type";
-        case Event.Draw event -> {
+        case Event.AnnounceRoom _, Event.JoinRoom _ -> "Server-only event type";
+            case Event.AddBot _, Event.RemovePlayer _ -> "Server-only event type";
+            case Event.EditSettings _, Event.AnnounceReady _ -> "Server-only event type";
+            case Event.Start _, Event.StartRound _ -> "Server-only event type";
+            case Event.Draw event -> {
             if (event.card() != null) {
                 yield "Draw request must not include a concrete card";
             }
@@ -113,9 +110,8 @@ public class State {
         case Event.Meld event -> canMeldReason(event.playerId(), event.melds());
         case Event.AddToMeld event -> canAddToMeldReasonInternal(event.playerId(), event.meldId(), event.card());
         case Event.ChatMessage _ -> "Chat messages are handled by server routing";
-        case Event.EndRound _ -> "Server-only event type";
-        case Event.End _ -> "Server-only event type";
-        case Event.InvalidEventRejected _ -> "Server-only event type";
+        case Event.EndRound _, Event.End _ -> "Server-only event type";
+            case Event.InvalidEventRejected _ -> "Server-only event type";
         };
     }
 
@@ -178,11 +174,9 @@ public class State {
     public Event processEvent(Event abstractEvent) {
         Event modifiedEvent = abstractEvent;
         switch (abstractEvent) {
-        case Event.AnnounceRoom _ -> {}
-        case Event.JoinRoom _ -> {}
-        case Event.AddBot _ -> {}
-        case Event.RemovePlayer _ -> {}
-        case Event.EditSettings _ -> {}
+        case Event.AnnounceRoom _, Event.JoinRoom _ -> {}
+            case Event.AddBot _, Event.RemovePlayer _ -> {}
+            case Event.EditSettings _ -> {}
         case Event.AnnounceReady event -> {
             if (event.ready()) {
                 readyPlayers.add(event.username());
@@ -295,9 +289,7 @@ public class State {
             roundStarted = false;
             currentPlayerHasDrawnThisTurn = false;
         }
-        case Event.End _ -> {
-            roundStarted = false;
-        }
+        case Event.End _ -> roundStarted = false;
             case Event.InvalidEventRejected _ -> {}
         }
 

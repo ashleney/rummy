@@ -38,7 +38,7 @@ public final class MeldCandidates {
             current.add(candidate.meld());
             out.add(new ArrayList<>(current));
             collectCombinations(candidates, i + 1, usedCardMask | candidate.cardMask(), current, out);
-            current.remove(current.size() - 1);
+            current.removeLast();
         }
     }
 
@@ -77,7 +77,7 @@ public final class MeldCandidates {
         for (int i = start; i <= cards.size() - remainingToPick; i++) {
             currentIndices.add(i);
             collectSubsetMelds(cards, remainingToPick - 1, i + 1, currentIndices, out, seenMasks);
-            currentIndices.remove(currentIndices.size() - 1);
+            currentIndices.removeLast();
         }
     }
 

@@ -19,13 +19,11 @@ import java.util.List;
 public class ReplayView extends BorderPane {
     private final List<Event> events;
     private final GameView gameView;
-    private State currentState;
     private int currentEventIndex = 0;
 
     private final Label eventCounterLabel;
     private final Label eventDetailsLabel;
     private final Button nextButton;
-    private final Button closeButton;
 
     /**
      * Creates a replay view for the given list of events.
@@ -38,7 +36,7 @@ public class ReplayView extends BorderPane {
         eventCounterLabel = new Label("0 / " + events.size());
         eventDetailsLabel = new Label(events.isEmpty() ? "No replay loaded" : "Round ready");
         nextButton = new Button("Next");
-        closeButton = new Button("Close Replay");
+        Button closeButton = new Button("Close Replay");
 
         nextButton.setOnAction(e -> stepForward());
         closeButton.setOnAction(e -> closeReplay());
@@ -49,7 +47,7 @@ public class ReplayView extends BorderPane {
         controlBox.setAlignment(Pos.CENTER_LEFT);
         controlBox.getChildren().addAll(
             nextButton,
-            closeButton
+                closeButton
         );
 
         VBox infoBox = new VBox(5);
@@ -79,7 +77,7 @@ public class ReplayView extends BorderPane {
 
     /** Updates the display to show the current event. */
     private void updateDisplay() {
-        currentState = reconstructStateFromEvents(currentEventIndex);
+        State currentState = reconstructStateFromEvents(currentEventIndex);
         eventCounterLabel.setText(currentEventIndex + " / " + events.size());
 
         if (currentEventIndex > 0) {

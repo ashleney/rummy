@@ -10,26 +10,31 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-/** Persists and loads user-facing application config as JSON in the user's home directory. */
-public final class RummyConfigStore {
+/**
+ * Persists and loads user-facing application config as JSON in the user's home directory.
+ */
+public record RummyConfigStore(Path configPath) {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String DEFAULT_DIR = ".rummy";
     private static final String DEFAULT_FILE = "config.json";
     private static final String DEFAULT_LOG_LEVEL = "INFO";
 
-    private final Path configPath;
-
-    /** Creates config store rooted at %USERPROFILE%/.rummy/config.json. */
+    /**
+     * Creates config store rooted at %USERPROFILE%/.rummy/config.json.
+     */
     public RummyConfigStore() {
         this(Path.of(System.getProperty("user.home"), DEFAULT_DIR, DEFAULT_FILE));
     }
 
-    /** Creates config store writing to a custom absolute path. */
-    public RummyConfigStore(Path configPath) {
-        this.configPath = configPath;
+    /**
+     * Creates config store writing to a custom absolute path.
+     */
+    public RummyConfigStore {
     }
 
-    /** Loads config from disk, creating and saving defaults when the file is missing. */
+    /**
+     * Loads config from disk, creating and saving defaults when the file is missing.
+     */
     public AppConfig loadOrCreateDefaults(String fallbackUsername) throws IOException {
         if (!Files.exists(configPath)) {
             AppConfig defaults = AppConfig.defaults(fallbackUsername);
@@ -41,7 +46,9 @@ public final class RummyConfigStore {
         return parse(root, fallbackUsername);
     }
 
-    /** Saves config atomically by replacing the full JSON file contents. */
+    /**
+     * Saves config atomically by replacing the full JSON file contents.
+     */
     public void save(AppConfig config) throws IOException {
         Path parent = configPath.getParent();
         if (parent != null) {
@@ -63,10 +70,6 @@ public final class RummyConfigStore {
         );
     }
 
-    public Path configPath() {
-        return configPath;
-    }
-
     private static AppConfig parse(JsonNode root, String fallbackUsername) {
         String username = fallbackUsername;
         JsonNode usernameNode = root.get("username");
@@ -77,14 +80,14 @@ public final class RummyConfigStore {
             }
         }
 
-        RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
+        RoomSettings lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
 
         JsonNode rulesetNode = root.get("lastRuleset");
         if (rulesetNode != null && rulesetNode.isObject()) {
             try {
                 lastRuleset = MAPPER.treeToValue(rulesetNode, RoomSettings.class);
             } catch (IOException ignored) {
-                lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
+                lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
             }
         } else {
             // Backward compatibility with the older field names.
@@ -95,9 +98,9 @@ public final class RummyConfigStore {
             if (presetNode != null && presetNode.isTextual()) {
                 try {
                     RoomSettings.RummyVariant lastPreset = RoomSettings.RummyVariant.valueOf(presetNode.asText());
-                    lastRuleset = RoomSettings.forVariant(lastPreset, 1, (Integer) null);
+                    lastRuleset = RoomSettings.forVariant(lastPreset, 1, null);
                 } catch (IllegalArgumentException ignored) {
-                    lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
+                    lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
                 }
             }
         }
@@ -120,7 +123,7 @@ public final class RummyConfigStore {
                 throw new IllegalArgumentException("username must not be blank");
             }
             if (lastRuleset == null) {
-                lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null);
+                lastRuleset = RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null);
             }
             if (logLevel == null || logLevel.trim().isEmpty()) {
                 logLevel = DEFAULT_LOG_LEVEL;
@@ -130,7 +133,7 @@ public final class RummyConfigStore {
         }
 
         public static AppConfig defaults(String fallbackUsername) {
-            return new AppConfig(fallbackUsername, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, (Integer) null), DEFAULT_LOG_LEVEL);
+            return new AppConfig(fallbackUsername, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, null), DEFAULT_LOG_LEVEL);
         }
     }
 }

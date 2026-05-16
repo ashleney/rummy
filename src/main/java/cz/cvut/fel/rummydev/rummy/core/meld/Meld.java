@@ -1,6 +1,7 @@
 package cz.cvut.fel.rummydev.rummy.core.meld;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import cz.cvut.fel.rummydev.rummy.core.Card;
@@ -61,8 +62,7 @@ public abstract class Meld {
                 try {
                     return createMeldWithJokers(cards, jokerIndices, jokerIdx + 1);
                 } catch (IllegalArgumentException e) {
-                    continue;
-                }   
+                }
             }
         }
 
@@ -88,7 +88,7 @@ public abstract class Meld {
     public void addCard(Card card) throws IllegalArgumentException {
         cards.add(card);
         if (!validate()) {
-            cards.remove(cards.size() - 1);
+            cards.removeLast();
             throw new IllegalArgumentException("Adding card would form an invalid meld");
         }
     }
@@ -133,13 +133,7 @@ public abstract class Meld {
     }
 
     protected void sortCards() {
-        cards.sort((a, b) -> {
-            int suitComparison = a.suit().compareTo(b.suit());
-            if (suitComparison != 0) {
-                return suitComparison;
-            }
-            return Integer.compare(a.getValue(), b.getValue());
-        });
+        cards.sort(Comparator.comparing(Card::suit).thenComparingInt(Card::getValue));
     }
 
     @Override

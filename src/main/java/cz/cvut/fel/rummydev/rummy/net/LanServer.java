@@ -13,9 +13,7 @@ import java.io.OutputStreamWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -117,8 +115,10 @@ public class LanServer {
         }
     }
 
-    /** Processes one client event, dispatches routed responses, and returns routed event map. */
-    public Map<String, List<Event>> onClientEvent(String senderUsername, Event event) {
+    /**
+     * Processes one client event, dispatches routed responses, and returns routed event map.
+     */
+    public void onClientEvent(String senderUsername, Event event) {
         Game.NetworkUpdate update = game.processNetworkEvent(senderUsername, event);
         Map<String, List<Event>> routed = update.eventsByUser();
 
@@ -126,7 +126,6 @@ public class LanServer {
         if (announceOpenRoom && update.shouldRebroadcastRoom()) {
             broadcastRoomAnnouncement();
         }
-        return routed;
     }
 
     private void acceptLoop() {
@@ -164,9 +163,9 @@ public class LanServer {
                     playerConnections.put(message.senderUsername(), connection);
 
                     Event event = message.event();
-                    if (event instanceof Event.JoinRoom joinRoom) {
+                    if (event instanceof Event.JoinRoom(cz.cvut.fel.rummydev.rummy.core.User user)) {
                         String remoteIp = connection.socket.getInetAddress().getHostAddress();
-                        event = new Event.JoinRoom(new cz.cvut.fel.rummydev.rummy.core.User(joinRoom.user().username(), remoteIp));
+                        event = new Event.JoinRoom(new cz.cvut.fel.rummydev.rummy.core.User(user.username(), remoteIp));
                     }
 
                     onClientEvent(message.senderUsername(), event);

@@ -17,9 +17,6 @@ import java.util.function.Consumer;
 public class HomeView extends VBox {
     public final TextField usernameField;
     private final String initialUsername;
-    private final Button createRoomButton;
-    private final Button openLogButton;
-    private final ListView<LanDiscoveredRoom> discoveredListView;
 
     public Consumer<LanDiscoveredRoom> onJoinRoom = room -> {};
     public Consumer<String> onUsernameCommitted = username -> {};
@@ -39,14 +36,14 @@ public class HomeView extends VBox {
             }
         });
 
-        createRoomButton = new Button("Create New Room");
+        Button createRoomButton = new Button("Create New Room");
         createRoomButton.setOnAction(event -> onCreateRoom.run());
 
-        openLogButton = new Button("Open Log File");
+        Button openLogButton = new Button("Open Log File");
         openLogButton.setOnAction(event -> onOpenLogFile.run());
 
         Label discoveredLabel = new Label("Discovered servers");
-        discoveredListView = new ListView<>(discoveredServers);
+        ListView<LanDiscoveredRoom> discoveredListView = new ListView<>(discoveredServers);
         discoveredListView.setCellFactory(list -> new ServerCell());
         VBox.setVgrow(discoveredListView, Priority.ALWAYS);
 

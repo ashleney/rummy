@@ -47,8 +47,8 @@ class StateTest {
 
         state.processEvent(new Event.Start(users, RoomSettings.forVariant(RoomSettings.RummyVariant.SCALA_40, 1, 0)));
 
-        assertTrue(state.players[0] instanceof ClosedPlayer);
-        assertTrue(state.players[1] instanceof OpenPlayer);
+        assertInstanceOf(ClosedPlayer.class, state.players[0]);
+        assertInstanceOf(OpenPlayer.class, state.players[1]);
     }
 
     @Test

@@ -5,6 +5,8 @@ import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import cz.cvut.fel.rummydev.rummy.core.User;
 import org.junit.jupiter.api.Test;
 
+import java.util.Objects;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +42,6 @@ class EventJsonHelpersTest {
         assertEquals("Alice", announce.players()[0].username());
         assertEquals("Bob", announce.players()[1].username());
         assertEquals(settings, announce.settings());
-        assertTrue(announce.readyPlayers().contains("Alice"));
+        assertTrue(Objects.requireNonNull(announce.readyPlayers()).contains("Alice"));
     }
 }

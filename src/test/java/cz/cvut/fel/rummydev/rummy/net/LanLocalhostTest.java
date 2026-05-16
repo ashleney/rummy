@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LanLocalhostTest {
 
-    private static User user(String username, String ip) {
-        return new User(username, ip);
+    private static User user(String username) {
+        return new User(username, "127.0.0.1");
     }
 
     @Test
@@ -78,8 +78,8 @@ class LanLocalhostTest {
             clientA.connect("127.0.0.1", port);
             clientB.connect("127.0.0.1", port);
 
-            clientA.send(new Event.JoinRoom(user("Alice", "127.0.0.1")));
-            clientB.send(new Event.JoinRoom(user("Bob", "127.0.0.1")));
+            clientA.send(new Event.JoinRoom(user("Alice")));
+            clientB.send(new Event.JoinRoom(user("Bob")));
 
             assertTrue(bothSeeTwoPlayersLatch.await(3, TimeUnit.SECONDS), "Both clients should see two players");
             assertEquals(2, server.game().getRoomPlayers().size());
@@ -108,7 +108,7 @@ class LanLocalhostTest {
             client.connect("127.0.0.1", port);
 
             // Intentionally mismatched payload username: sender is Alice, JoinRoom says WrongUser.
-            client.send(new Event.JoinRoom(user("WrongUser", "127.0.0.1")));
+            client.send(new Event.JoinRoom(user("WrongUser")));
 
             assertTrue(rejectedLatch.await(3, TimeUnit.SECONDS), "Expected InvalidEventRejected for mismatched sender username");
         } finally {

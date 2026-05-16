@@ -24,7 +24,7 @@ public class Run extends Meld {
             return false;
         }
 
-        Card.Suit runSuit = cards.get(0).suit();
+        Card.Suit runSuit = cards.getFirst().suit();
         for (Card card : cards) {
             if (card.suit() != runSuit) {
                 return false;
@@ -39,11 +39,7 @@ public class Run extends Meld {
 
         aceHigh = false;
         sortCards();
-        if (hasConsecutiveRanks()) {
-            return true;
-        }
-
-        return false;
+        return hasConsecutiveRanks();
     }
 
     @Override

@@ -5,13 +5,7 @@ import cz.cvut.fel.rummydev.rummy.core.player.Player;
 import cz.cvut.fel.rummydev.rummy.core.meld.Meld;
 import cz.cvut.fel.rummydev.rummy.core.meld.MeldCandidates;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.jetbrains.annotations.Nullable;
@@ -22,18 +16,18 @@ public class Game {
     public record NetworkUpdate(Map<String, List<Event>> eventsByUser, boolean shouldRebroadcastRoom) {
     }
 
-    private ArrayList<User> roomPlayers;
+    private final ArrayList<User> roomPlayers;
     private final int maxPlayers;
     private RoomSettings roomSettings;
     private boolean gameInProgress;
     private int completedRounds;
     private @Nullable String roomOwnerUsername;
-    private java.util.Set<String> readyPlayers;
-    private java.util.Set<String> botPlayers;
+    private final java.util.Set<String> readyPlayers;
+    private final java.util.Set<String> botPlayers;
     private Map<String, ArrayList<Card>> botHands;
 
-    protected State state;
-    protected ArrayList<Event> log;
+    protected final State state;
+    protected final ArrayList<Event> log;
 
     /** Creates a server-side game controller for a room with the given max player count. */
     public Game(int maxPlayers) {
@@ -55,33 +49,37 @@ public class Game {
         Map<String, List<Event>> events;
         boolean shouldRebroadcastRoom = false;
 
-        if (event instanceof Event.JoinRoom joinEvent) {
-            if (!joinEvent.user().username().equals(senderUsername)) {
-                events = invalidFor(senderUsername, "Join username does not match sender");
-            } else {
-                events = playerJoinRoom(joinEvent.user());
+        switch (event) {
+            case Event.JoinRoom(User user) -> {
+                if (!user.username().equals(senderUsername)) {
+                    events = invalidFor(senderUsername, "Join username does not match sender");
+                } else {
+                    events = playerJoinRoom(user);
+                    shouldRebroadcastRoom = hasRoomAnnouncement(events);
+                }
+            }
+            case Event.RemovePlayer(String username) -> {
+                events = playerRemovePlayer(username, senderUsername);
                 shouldRebroadcastRoom = hasRoomAnnouncement(events);
             }
-        } else if (event instanceof Event.RemovePlayer removePlayerEvent) {
-            events = playerRemovePlayer(removePlayerEvent.username(), senderUsername);
-            shouldRebroadcastRoom = hasRoomAnnouncement(events);
-        } else if (event instanceof Event.EditSettings editSettingsEvent) {
-            events = editSettings(senderUsername, editSettingsEvent.settings());
-            shouldRebroadcastRoom = hasRoomAnnouncement(events);
-        } else if (event instanceof Event.AddBot) {
-            events = addBot(senderUsername);
-            shouldRebroadcastRoom = hasRoomAnnouncement(events);
-        } else if (event instanceof Event.AnnounceReady readyEvent) {
-            if (!readyEvent.username().equals(senderUsername)) {
-                events = invalidFor(senderUsername, "Ready username does not match sender");
-            } else {
-                events = announceReady(senderUsername);
+            case Event.EditSettings(RoomSettings settings) -> {
+                events = editSettings(senderUsername, settings);
                 shouldRebroadcastRoom = hasRoomAnnouncement(events);
             }
-        } else if (event instanceof Event.ChatMessage chatMessage) {
-            events = processChatMessage(senderUsername, chatMessage);
-        } else {
-            events = processClientEvent(senderUsername, event);
+            case Event.AddBot addBot -> {
+                events = addBot(senderUsername);
+                shouldRebroadcastRoom = hasRoomAnnouncement(events);
+            }
+            case Event.AnnounceReady readyEvent -> {
+                if (!readyEvent.username().equals(senderUsername)) {
+                    events = invalidFor(senderUsername, "Ready username does not match sender");
+                } else {
+                    events = announceReady(senderUsername);
+                    shouldRebroadcastRoom = hasRoomAnnouncement(events);
+                }
+            }
+            case Event.ChatMessage chatMessage -> events = processChatMessage(senderUsername, chatMessage);
+            case null, default -> events = processClientEvent(senderUsername, event);
         }
 
         return new NetworkUpdate(events, shouldRebroadcastRoom);
@@ -203,7 +201,7 @@ public class Game {
 
         // If owner left, next player becomes owner
         if (username.equals(roomOwnerUsername) && !roomPlayers.isEmpty()) {
-            roomOwnerUsername = roomPlayers.get(0).username();
+            roomOwnerUsername = roomPlayers.getFirst().username();
         }
         
         // Announce updated room to all remaining players
@@ -559,7 +557,7 @@ public class Game {
                 }
             }
 
-            if (!gameInProgress || state.currentPlayerId == null || !botUsername.equals(state.players[state.currentPlayerId].user().username())) {
+            if (!gameInProgress || state.currentPlayerId == null || !Objects.requireNonNull(botUsername).equals(state.players[state.currentPlayerId].user().username())) {
                 continue;
             }
 
@@ -677,7 +675,7 @@ public class Game {
     }
 
     private Card chooseDiscardCard(List<Card> cards) {
-        Card bestCard = cards.get(0);
+        Card bestCard = cards.getFirst();
         for (Card card : cards) {
             if (card.getValue() < bestCard.getValue()) {
                 bestCard = card;

@@ -11,8 +11,8 @@ public class Hand {
     protected final ArrayList<Card> cards;
 
         private static final Comparator<Card> CARD_ORDER = Comparator
-            .comparing((Card card) -> card.rank(), Comparator.nullsLast(Comparator.comparingInt(rank -> rank.value)))
-            .thenComparing(card -> card.suit(), Comparator.nullsLast(Comparator.naturalOrder()))
+            .comparing(Card::rank, Comparator.nullsLast(Comparator.comparingInt(rank -> rank.value)))
+            .thenComparing(Card::suit, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(card -> card.isJoker() ? 1 : 0);
 
     /** Creates an empty hand. */

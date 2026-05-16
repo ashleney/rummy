@@ -42,7 +42,6 @@ public class GameView extends BorderPane {
     private final TextArea chatArea;
     private final TextField chatInput;
     private final VBox meldRowsBox;
-    private final ScrollPane meldsScrollPane;
     private final HBox handRow;
     private final Label turnInfoLabel;
 
@@ -76,17 +75,13 @@ public class GameView extends BorderPane {
         headerLabel = new Label("Game");
         turnInfoLabel = new Label("Waiting for round start");
 
-        drawPileButton = createPileButton("Draw Pile", CARD_BACK_RESOURCE, "Draw");
-        discardPileButton = createPileButton("Discard Pile", CARD_BACK_RESOURCE, "Discard");
+        drawPileButton = createPileButton("Draw Pile", "Draw");
+        discardPileButton = createPileButton("Discard Pile", "Discard");
 
         drawPileButton.setGraphic(loadCardImage(CARD_BACK_RESOURCE, SIDE_CARD_WIDTH));
 
-        drawPileButton.setOnAction(event -> {
-            onDrawPileClicked.accept(null);
-        });
-        discardPileButton.setOnAction(event -> {
-            onDiscardPileClicked.accept(null);
-        });
+        drawPileButton.setOnAction(event -> onDrawPileClicked.accept(null));
+        discardPileButton.setOnAction(event -> onDiscardPileClicked.accept(null));
 
         VBox leftPane = new VBox(14,
                 new Label("Deck"),
@@ -99,7 +94,7 @@ public class GameView extends BorderPane {
 
         meldRowsBox = new VBox(10);
         meldRowsBox.setAlignment(Pos.TOP_LEFT);
-        meldsScrollPane = new ScrollPane(meldRowsBox);
+        ScrollPane meldsScrollPane = new ScrollPane(meldRowsBox);
         meldsScrollPane.setFitToWidth(true);
         meldsScrollPane.setPrefViewportHeight(380);
 
@@ -173,7 +168,7 @@ public class GameView extends BorderPane {
         discardSelectedButton.setOnAction(event -> {
             List<Card> selectedCards = getSelectedCards();
             if (selectedCards.size() == 1) {
-                onDiscardSelected.accept(selectedCards.get(0));
+                onDiscardSelected.accept(selectedCards.getFirst());
             }
         });
 
@@ -181,7 +176,7 @@ public class GameView extends BorderPane {
         addToMeldButton.setOnAction(event -> {
             List<Card> selectedCards = getSelectedCards();
             if (selectedMeldIndex >= 0 && selectedCards.size() == 1) {
-                requestAddSelectedCardToMeld(selectedMeldIndex, selectedCards.get(0));
+                requestAddSelectedCardToMeld(selectedMeldIndex, selectedCards.getFirst());
             }
         });
 
@@ -267,7 +262,7 @@ public class GameView extends BorderPane {
             turnInfoLabel.setText("Waiting for round start");
         } else if (currentPlayerId == null) {
             turnInfoLabel.setText("Turn unknown");
-        } else if (selfPlayerId != null && currentPlayerId.equals(selfPlayerId)) {
+        } else if (currentPlayerId.equals(selfPlayerId)) {
             turnInfoLabel.setText("Your turn");
         } else if (currentPlayerId >= 0 && currentPlayerId < players.length) {
             turnInfoLabel.setText("Turn: " + players[currentPlayerId].user().username());
@@ -339,7 +334,7 @@ public class GameView extends BorderPane {
             if (card.isJoker()) {
                 List<Card> selectedCards = getSelectedCards();
                 if (selectedCards.size() == 1) {
-                    requestAddSelectedCardToMeld(meldIndex, selectedCards.get(0));
+                    requestAddSelectedCardToMeld(meldIndex, selectedCards.getFirst());
                 }
             }
         });
@@ -415,10 +410,10 @@ public class GameView extends BorderPane {
         confirmMeldsButton.setDisable(pendingMeldGroups.isEmpty());
     }
 
-    private static Button createPileButton(String title, String resourcePath, String fallbackText) {
+    private static Button createPileButton(String title, String fallbackText) {
         Button button = new Button(title);
         button.setContentDisplay(javafx.scene.control.ContentDisplay.TOP);
-        button.setGraphic(loadCardImage(resourcePath, SIDE_CARD_WIDTH));
+        button.setGraphic(loadCardImage(GameView.CARD_BACK_RESOURCE, SIDE_CARD_WIDTH));
         if (button.getGraphic() == null) {
             button.setText(title + "\n" + fallbackText);
         }

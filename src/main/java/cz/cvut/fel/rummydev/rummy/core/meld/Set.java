@@ -25,7 +25,7 @@ public class Set extends Meld {
 
         sortCards();
 
-        Card.Rank rank = cards.get(0).rank();
+        Card.Rank rank = cards.getFirst().rank();
         java.util.Set<Card.Suit> suits = new HashSet<>();
         for (Card card : cards) {
             if (card.rank() != rank || !suits.add(card.suit())) {
