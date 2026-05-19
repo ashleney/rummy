@@ -15,15 +15,6 @@ To launch the game on Windows, run
 .\mvnw.cmd javafx:run
 ```
 
-## TODO
-
-- resolve intellij issues
-- too many redundant null checks, mark nullable as nullable
-- LanDiscoveredRoom shouldn't exist, it should instead be a mapping of ip to announceroom event and a separate mapping for handling ttl
-- More nontrival unit tests
-- Run through some kind of coding style linter similar to python's ruff
-- nontrivial public functions should have javadoc. Must be nontrivial, most are trivial
-- players cannot see who is ready, only locally if their button is greyed out (deep rooted issue, don't bother yet)
 
 ## Documentation
 

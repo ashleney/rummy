@@ -5,6 +5,8 @@ import cz.cvut.fel.rummydev.rummy.core.RoomSettings;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.slf4j.LoggerFactory;
@@ -34,9 +36,13 @@ public class RummyApp extends Application {
     private RummyGameModel gameModel;
     private RummyConfigStore configStore;
     private RummyConfigStore.AppConfig appConfig;
+    private FileChannel instanceLockChannel;
+    private FileLock instanceLock;
+    private boolean primaryInstance;
     private final Path logDirectory = Paths.get(System.getProperty("user.home"), "rummy");
     private final Path logFilePath = logDirectory.resolve("rummy-" + LocalDate.now().format(DateTimeFormatter.ISO_DATE) + ".log");
     private final Path eventLogFilePath = logDirectory.resolve("rummy-" + LocalDate.now().format(DateTimeFormatter.ISO_DATE) + ".jsonl");
+    private final Path instanceLockPath = Paths.get(System.getProperty("user.home"), ".rummy", "app.lock");
 
     @Override
     /** Initializes scenes, binds model callbacks, and starts discovery on app launch. */
@@ -44,12 +50,8 @@ public class RummyApp extends Application {
         primaryStage = stage;
         configStore = new RummyConfigStore();
         String fallbackUsername = generateFallbackUsername();
-        try {
-            appConfig = configStore.loadOrCreateDefaults(fallbackUsername);
-        } catch (IOException exception) {
-            appConfig = RummyConfigStore.AppConfig.defaults(fallbackUsername);
-            logger().warn("Failed to load config, using defaults", exception);
-        }
+        primaryInstance = acquireInstanceLock();
+        appConfig = loadAppConfig(fallbackUsername);
 
         System.setProperty("rummy.log.level", appConfig.logLevel());
         System.setProperty("rummy.log.file", logFilePath.toString());
@@ -93,6 +95,7 @@ public class RummyApp extends Application {
         gameView = new GameView();
         gameView.onDrawPileClicked = unused -> gameModel.drawFromDeck();
         gameView.onDiscardPileClicked = unused -> gameModel.drawFromDiscard();
+        gameView.onMeldNow = selectedCards -> gameModel.meldCards(List.of(selectedCards));
         gameView.onDiscardSelected = card -> gameModel.discardCard(card);
         gameView.onMeldSelected = groups -> gameModel.meldCards(groups);
         gameView.onAddToMeld = (meldId, card) -> gameModel.addToMeld(meldId, card);
@@ -239,6 +242,9 @@ public class RummyApp extends Application {
 
     private void persistUsername(String username) {
         appConfig = new RummyConfigStore.AppConfig(username, appConfig.lastRuleset(), appConfig.logLevel());
+        if (!primaryInstance) {
+            return;
+        }
         try {
             configStore.save(appConfig);
         } catch (IOException exception) {
@@ -263,6 +269,64 @@ public class RummyApp extends Application {
         return LoggerFactory.getLogger(RummyApp.class);
     }
 
+    private boolean acquireInstanceLock() {
+        try {
+            Files.createDirectories(instanceLockPath.getParent());
+            instanceLockChannel = FileChannel.open(instanceLockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            instanceLock = instanceLockChannel.tryLock();
+            if (instanceLock == null) {
+                closeInstanceLock();
+                return false;
+            }
+            return true;
+        } catch (Exception exception) {
+            logger().warn("Failed to acquire application lock", exception);
+            closeInstanceLock();
+            return false;
+        }
+    }
+
+    private RummyConfigStore.AppConfig loadAppConfig(String fallbackUsername) {
+        try {
+            if (Files.exists(configStore.configPath())) {
+                RummyConfigStore.AppConfig loaded = configStore.loadOrCreateDefaults(fallbackUsername);
+                if (!primaryInstance) {
+                    return new RummyConfigStore.AppConfig(fallbackUsername, loaded.lastRuleset(), loaded.logLevel());
+                }
+                return loaded;
+            }
+
+            RummyConfigStore.AppConfig defaults = RummyConfigStore.AppConfig.defaults(fallbackUsername);
+            if (primaryInstance) {
+                configStore.save(defaults);
+            }
+            return defaults;
+        } catch (IOException exception) {
+            logger().warn("Failed to load config, using defaults", exception);
+            return RummyConfigStore.AppConfig.defaults(fallbackUsername);
+        }
+    }
+
+    private void closeInstanceLock() {
+        try {
+            if (instanceLock != null) {
+                instanceLock.release();
+            }
+        } catch (IOException exception) {
+            logger().warn("Failed to release application lock", exception);
+        } finally {
+            instanceLock = null;
+            if (instanceLockChannel != null) {
+                try {
+                    instanceLockChannel.close();
+                } catch (IOException exception) {
+                    logger().warn("Failed to close application lock channel", exception);
+                }
+                instanceLockChannel = null;
+            }
+        }
+    }
+
     private String generateFallbackUsername() {
         String[] adjectives = {
                 "Swift", "Brave", "Clever", "Witty", "Nimble", "Bold", "Calm", "Lucky",
@@ -282,10 +346,11 @@ public class RummyApp extends Application {
     @Override
     /** Stops model services and delegates shutdown to JavaFX Application. */
     public void stop() throws Exception {
-        if (homeView != null) {
+        if (homeView != null && primaryInstance) {
             persistUsername(homeView.ensuredUsername());
         }
         gameModel.stop();
+        closeInstanceLock();
         super.stop();
     }
 }

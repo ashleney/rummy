@@ -52,13 +52,16 @@ public class GameView extends BorderPane {
     private final Label pendingMeldsLabel;
 
     private final Set<Integer> selectedHandIndexes;
+    private final Set<Integer> pendingHandIndexes;
     private final List<Card> handCards;
     private final List<List<Card>> pendingMeldGroups;
     private int selectedMeldIndex;
     private Meld[] displayedMelds;
+    private List<State.PlayerAction> currentAllowedActions;
 
     public Consumer<Void> onDrawPileClicked = unused -> {};
     public Consumer<Void> onDiscardPileClicked = unused -> {};
+    public Consumer<List<Card>> onMeldNow = selectedCards -> {};
     public Consumer<List<List<Card>>> onMeldSelected = groups -> {};
     public Consumer<Card> onDiscardSelected = card -> {};
     public BiConsumer<Integer, Card> onAddToMeld = (meldId, card) -> {};
@@ -67,10 +70,12 @@ public class GameView extends BorderPane {
     /** Creates the in-game board view with piles, melds, hand actions, and chat. */
     public GameView() {
         this.selectedHandIndexes = new HashSet<>();
+        this.pendingHandIndexes = new HashSet<>();
         this.handCards = new ArrayList<>();
         this.pendingMeldGroups = new ArrayList<>();
         this.selectedMeldIndex = -1;
         this.displayedMelds = new Meld[0];
+        this.currentAllowedActions = List.of();
 
         headerLabel = new Label("Game");
         turnInfoLabel = new Label("Waiting for round start");
@@ -139,18 +144,28 @@ public class GameView extends BorderPane {
         handRow = new HBox(8);
         handRow.setAlignment(Pos.CENTER);
 
-        meldSelectedButton = new Button("Add Meld Group");
+        meldSelectedButton = new Button("Meld Selected");
         meldSelectedButton.setOnAction(event -> {
             List<Card> selectedCards = getSelectedCards();
             if (selectedCards.size() >= 3) {
-                pendingMeldGroups.add(new ArrayList<>(selectedCards));
-                selectedHandIndexes.clear();
-                updateHand(handCards.toArray(new Card[0]));
-                updatePendingMeldsLabel();
+                clearHandSelection();
+                onMeldNow.accept(new ArrayList<>(selectedCards));
             }
         });
 
-        confirmMeldsButton = new Button("Confirm Melds");
+        Button addMeldGroupButton = new Button("Add Meld Group");
+        addMeldGroupButton.setOnAction(event -> {
+            List<Card> selectedCards = getSelectedCards();
+            if (selectedCards.size() >= 3) {
+                pendingMeldGroups.add(new ArrayList<>(selectedCards));
+                pendingHandIndexes.addAll(selectedHandIndexes);
+                clearHandSelection();
+                renderHandCards();
+                updateControlStates();
+            }
+        });
+
+        confirmMeldsButton = new Button("Add Melds");
         confirmMeldsButton.setDisable(true);
         confirmMeldsButton.setOnAction(event -> {
             if (pendingMeldGroups.isEmpty()) {
@@ -160,8 +175,8 @@ public class GameView extends BorderPane {
             for (List<Card> group : pendingMeldGroups) {
                 groups.add(new ArrayList<>(group));
             }
+            clearAllSelectionState();
             onMeldSelected.accept(groups);
-            clearPendingMeldGroups();
         });
 
         discardSelectedButton = new Button("Discard Selected");
@@ -176,13 +191,14 @@ public class GameView extends BorderPane {
         addToMeldButton.setOnAction(event -> {
             List<Card> selectedCards = getSelectedCards();
             if (selectedMeldIndex >= 0 && selectedCards.size() == 1) {
+                clearHandSelection();
                 requestAddSelectedCardToMeld(selectedMeldIndex, selectedCards.getFirst());
             }
         });
 
         pendingMeldsLabel = new Label("Pending meld groups: 0");
 
-        HBox controlsRow = new HBox(10, meldSelectedButton, confirmMeldsButton, addToMeldButton, discardSelectedButton);
+        HBox controlsRow = new HBox(10, meldSelectedButton, addMeldGroupButton, confirmMeldsButton, addToMeldButton, discardSelectedButton);
         controlsRow.setAlignment(Pos.CENTER);
 
         VBox bottomPane = new VBox(8, new Label("Your hand"), handRow, pendingMeldsLabel, controlsRow);
@@ -209,20 +225,14 @@ public class GameView extends BorderPane {
 
     /** Refreshes all gameplay widgets from current state and local username context. */
     public void refreshFromState(State state, String localUsername) {
+        currentAllowedActions = List.copyOf(state.allowedActionsForSelf());
+        clearAllSelectionState();
+
         Integer currentPlayerId = state.currentPlayerId();
         Integer selfPlayerId = state.selfPlayerId();
 
-        List<State.PlayerAction> actions = state.allowedActionsForSelf();
-        boolean canMeld = actions.contains(State.PlayerAction.MELD);
-        drawPileButton.setDisable(!actions.contains(State.PlayerAction.DRAW));
-        discardPileButton.setDisable(!actions.contains(State.PlayerAction.DRAW_FROM_DISCARD));
-        meldSelectedButton.setDisable(!canMeld);
-        if (!canMeld && !pendingMeldGroups.isEmpty()) {
-            clearPendingMeldGroups();
-        }
-        confirmMeldsButton.setDisable(!canMeld || pendingMeldGroups.isEmpty());
-        addToMeldButton.setDisable(!actions.contains(State.PlayerAction.ADD_TO_MELD));
-        discardSelectedButton.setDisable(!actions.contains(State.PlayerAction.DISCARD));
+        drawPileButton.setDisable(!currentAllowedActions.contains(State.PlayerAction.DRAW));
+        discardPileButton.setDisable(!currentAllowedActions.contains(State.PlayerAction.DRAW_FROM_DISCARD));
 
         Card topDiscard = state.topDiscardOrNull();
         discardPileButton.setGraphic(createCardGraphic(topDiscard, SIDE_CARD_WIDTH));
@@ -251,13 +261,6 @@ public class GameView extends BorderPane {
         }
         playersList.getItems().setAll(playerRows);
 
-        Meld[] melds = state.getMelds();
-        displayedMelds = melds;
-        refreshMeldRows(melds);
-        if (selectedMeldIndex >= melds.length) {
-            selectedMeldIndex = -1;
-        }
-
         if (!state.roundStarted()) {
             turnInfoLabel.setText("Waiting for round start");
         } else if (currentPlayerId == null) {
@@ -269,13 +272,21 @@ public class GameView extends BorderPane {
         } else {
             turnInfoLabel.setText("Turn in progress");
         }
+
+        updateHand(state.getSelfCards());
+        refreshMeldRows(state.getMelds());
+        updateControlStates();
     }
 
     private void updateHand(Card[] cards) {
         handCards.clear();
         handCards.addAll(List.of(cards));
 
-        selectedHandIndexes.removeIf(i -> i < 0 || i >= handCards.size());
+        pendingHandIndexes.removeIf(i -> i < 0 || i >= handCards.size());
+        renderHandCards();
+    }
+
+    private void renderHandCards() {
         handRow.getChildren().clear();
 
         for (int i = 0; i < handCards.size(); i++) {
@@ -286,6 +297,7 @@ public class GameView extends BorderPane {
     }
 
     private void refreshMeldRows(Meld[] melds) {
+        displayedMelds = melds;
         meldRowsBox.getChildren().clear();
         for (int i = 0; i < melds.length; i++) {
             meldRowsBox.getChildren().add(createMeldRow(i, melds[i]));
@@ -360,21 +372,40 @@ public class GameView extends BorderPane {
         StackPane pane = new StackPane();
         pane.setPrefSize(HAND_CARD_WIDTH + 10, HAND_CARD_WIDTH * 1.5);
         pane.getChildren().add(imageView != null ? imageView : text);
-        updateCardSelectionStyle(pane, selectedHandIndexes.contains(index));
+        boolean pending = pendingHandIndexes.contains(index);
+        updateCardSelectionStyle(pane, selectedHandIndexes.contains(index), pending);
+        pane.setDisable(pending);
+        pane.setOpacity(pending ? 0.55 : 1.0);
 
         pane.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                if (!pending && currentAllowedActions.contains(State.PlayerAction.DISCARD)) {
+                    clearCurrentSelection();
+                    onDiscardSelected.accept(card);
+                }
+                event.consume();
+                return;
+            }
+            if (pending) {
+                return;
+            }
             if (selectedHandIndexes.contains(index)) {
                 selectedHandIndexes.remove(index);
             } else {
                 selectedHandIndexes.add(index);
             }
-            updateCardSelectionStyle(pane, selectedHandIndexes.contains(index));
+            renderHandCards();
+            updateControlStates();
         });
 
         return pane;
     }
 
-    private static void updateCardSelectionStyle(StackPane pane, boolean selected) {
+    private static void updateCardSelectionStyle(StackPane pane, boolean selected, boolean pending) {
+        if (pending) {
+            pane.setStyle("-fx-background-color: rgba(120,120,120,0.22); -fx-border-color: #888; -fx-border-width: 1.5; -fx-border-radius: 6;");
+            return;
+        }
         if (selected) {
             pane.setStyle("-fx-background-color: rgba(80,150,255,0.25); -fx-border-color: #4f8ef7; -fx-border-width: 2; -fx-border-radius: 6;");
         } else {
@@ -392,22 +423,49 @@ public class GameView extends BorderPane {
 
     private List<Card> getSelectedCards() {
         List<Card> selected = new ArrayList<>();
-        for (Integer index : selectedHandIndexes) {
-            if (index >= 0 && index < handCards.size()) {
+        for (int index = 0; index < handCards.size(); index++) {
+            if (selectedHandIndexes.contains(index) && !pendingHandIndexes.contains(index)) {
                 selected.add(handCards.get(index));
             }
         }
         return selected;
     }
 
-    private void clearPendingMeldGroups() {
+    private void clearCurrentSelection() {
+        selectedHandIndexes.clear();
+        renderHandCards();
+        updateControlStates();
+    }
+
+    private void clearHandSelection() {
+        clearCurrentSelection();
+    }
+
+    private void clearAllSelectionState() {
+        selectedHandIndexes.clear();
+        pendingHandIndexes.clear();
         pendingMeldGroups.clear();
+        selectedMeldIndex = -1;
+        renderHandCards();
         updatePendingMeldsLabel();
+        updateControlStates();
     }
 
     private void updatePendingMeldsLabel() {
         pendingMeldsLabel.setText("Pending meld groups: " + pendingMeldGroups.size());
-        confirmMeldsButton.setDisable(pendingMeldGroups.isEmpty());
+    }
+
+    private void updateControlStates() {
+        boolean canMeld = currentAllowedActions.contains(State.PlayerAction.MELD);
+        boolean canDiscard = currentAllowedActions.contains(State.PlayerAction.DISCARD);
+        boolean canAddToMeld = currentAllowedActions.contains(State.PlayerAction.ADD_TO_MELD);
+
+        boolean hasSingleSelection = getSelectedCards().size() == 1;
+
+        meldSelectedButton.setDisable(!canMeld || getSelectedCards().size() < 3);
+        confirmMeldsButton.setDisable(!canMeld || pendingMeldGroups.isEmpty());
+        discardSelectedButton.setDisable(!canDiscard || !hasSingleSelection);
+        addToMeldButton.setDisable(!canAddToMeld || !hasSingleSelection || selectedMeldIndex < 0 || selectedMeldIndex >= displayedMelds.length);
     }
 
     private static Button createPileButton(String title, String fallbackText) {
