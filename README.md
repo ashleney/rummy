@@ -56,7 +56,9 @@ Image last updated: 2026-04-11 @ b5c963
 
 The project is separated into the packages `core`, `gui` and `net`. It depends on `javafx`, `jetbrains.annotations` and `jackson`.
 
-Clients communicate over LAN with newline-delimited JSON using TCP. 
+Clients communicate over LAN with newline-delimited JSON using TCP. The format is described in `core.Event`
+
+Logging is done with Logback Classic (`logback.xml`) which uses SLF4J. Logging is done into the console and into `~/.rummy/rummy.log`
 
 ### Core
 
