@@ -2,7 +2,7 @@
 
 [The repository and a more readable version of this README is available on FEE's GitLab.](https://gitlab.fel.cvut.cz/B252_B0B36PJV/)
 
-This project aims to be a playable simulator of Rummy (Zoliky), including LAN multiplayer and configurable rule variants based on regional versions such as Scala Quaranta.
+This is a playable simulator of Rummy (Zoliky), including LAN multiplayer and configurable rule variants based on regional versions such as Scala Quaranta.
 
 The intended game flow is for player to:
 - draw from draw/discard piles

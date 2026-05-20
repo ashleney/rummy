@@ -547,11 +547,13 @@ public class Game {
             }
 
             if (!state.currentPlayerHasDrawnThisTurn) {
-                Card topDiscard = state.topDiscardOrNull();
-                boolean shouldDrawDiscard = topDiscard != null && shouldPreferDiscard(botUsername, topDiscard);
-                Event drawEvent = shouldDrawDiscard
-                        ? new Event.DrawFromDiscard(botPlayerId)
-                        : new Event.Draw(botPlayerId, null);
+                // PERFORMANCE: Skip expensive discard preference calculation, always draw from deck
+                // Card topDiscard = state.topDiscardOrNull();
+                // boolean shouldDrawDiscard = topDiscard != null && shouldPreferDiscard(botUsername, topDiscard);
+                // Event drawEvent = shouldDrawDiscard
+                //         ? new Event.DrawFromDiscard(botPlayerId)
+                //         : new Event.Draw(botPlayerId, null);
+                Event drawEvent = new Event.Draw(botPlayerId, null);
                 if (processSingleEvent(botUsername, drawEvent, events) == null || !gameInProgress) {
                     return;
                 }
@@ -561,20 +563,21 @@ public class Game {
                 continue;
             }
 
-            ArrayList<Card> botHand = botHands.get(botUsername);
-            if (botHand != null && !botHand.isEmpty()) {
-                List<List<Meld>> combinations = MeldCandidates.meldCombinations(new ArrayList<>(botHand));
-                List<Meld> bestCombo = chooseBestMeldCombination(botUsername, combinations);
-                if (!bestCombo.isEmpty()) {
-                    Card[][] meldGroups = new Card[bestCombo.size()][];
-                    for (int i = 0; i < bestCombo.size(); i++) {
-                        meldGroups[i] = bestCombo.get(i).getCards().toArray(new Card[0]);
-                    }
-                    if (processSingleEvent(botUsername, new Event.Meld(botPlayerId, meldGroups), events) == null || !gameInProgress) {
-                        return;
-                    }
-                }
-            }
+            // PERFORMANCE: Skip expensive meld combination analysis
+            // ArrayList<Card> botHand = botHands.get(botUsername);
+            // if (botHand != null && !botHand.isEmpty()) {
+            //     List<List<Meld>> combinations = MeldCandidates.meldCombinations(new ArrayList<>(botHand));
+            //     List<Meld> bestCombo = chooseBestMeldCombination(botUsername, combinations);
+            //     if (!bestCombo.isEmpty()) {
+            //         Card[][] meldGroups = new Card[bestCombo.size()][];
+            //         for (int i = 0; i < bestCombo.size(); i++) {
+            //             meldGroups[i] = bestCombo.get(i).getCards().toArray(new Card[0]);
+            //         }
+            //         if (processSingleEvent(botUsername, new Event.Meld(botPlayerId, meldGroups), events) == null || !gameInProgress) {
+            //             return;
+            //         }
+            //     }
+            // }
 
             if (!gameInProgress || state.currentPlayerId == null || !botUsername.equals(state.players[state.currentPlayerId].user().username())) {
                 continue;

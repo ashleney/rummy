@@ -2,6 +2,12 @@
     <property name="LOG_LEVEL" value="${rummy.log.level:-INFO}" />
     <property name="LOG_FILE" value="${rummy.log.file:-${user.home}/.rummy/rummy.log}" />
 
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_FILE}</file>
         <append>true</append>
@@ -15,7 +21,8 @@
         </rollingPolicy>
     </appender>
 
-    <root level="${LOG_LEVEL}">
-        <appender-ref ref="FILE" />
+    <root level="DEBUG">
+        <appender-ref ref="CONSOLE" />
+        <appender-ref ref="FILE" level="${LOG_LEVEL}" />
     </root>
 </configuration>
